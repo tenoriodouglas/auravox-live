@@ -1,7 +1,7 @@
 name: Android CI/CD
 
 # - Every push/PR: native DSP tests (plain + sanitizers), format check, unit tests, lint, debug build.
-# - Push to main: debug APK + latest.json published to a rolling release (drives the in-app updater).
+# - Push or manual run on main: debug APK + latest.json published to a rolling release (drives the in-app updater).
 # - Tag v* or manual run: signed AAB uploaded to Google Play (skipped with a warning when secrets are missing).
 on:
   push:
@@ -125,7 +125,7 @@ jobs:
       # Stable file name + fixed tag: the download link never changes and releases don't pile up.
       # latest.json drives the in-app self-updater (versionCode = run number).
       - name: Stage debug APK and update manifest
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           mkdir -p release-apk
           cp app/build/outputs/apk/debug/app-debug.apk release-apk/auravox-live-latest-debug.apk
@@ -140,7 +140,7 @@ jobs:
           cat release-apk/latest.json
 
       - name: Publish rolling release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
@@ -155,7 +155,7 @@ jobs:
 
       # The action creates the tag but never moves it.
       - name: Move apk-latest tag to current commit
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
