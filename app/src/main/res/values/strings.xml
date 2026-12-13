@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Auravox Live</string>
+
+    <string name="start_live">Go live</string>
+    <string name="stop_live">Stop</string>
+    <string name="starting_live">Starting…</string>
+    <string name="mute">Mute microphone</string>
+    <string name="unmute">Unmute microphone</string>
+    <string name="error_audio">Could not open the microphone or the speaker.</string>
+    <string name="error_permission">Microphone permission is required.</string>
+
+    <string name="route_speaker">Phone speaker</string>
+    <string name="route_external">External speaker</string>
+    <string name="speaker_warning">Playing on the phone speaker, right next to the mic. Connect a Bluetooth speaker for live use.</string>
+    <string name="feedback_alert">Feedback contained at %1$s</string>
+
+    <string name="section_meters">Monitor</string>
+    <string name="meter_mic">Microphone</string>
+    <string name="meter_output">Output</string>
+    <string name="latency_estimated">Latency ≈ %1$d ms</string>
+    <string name="latency_measured"> · measured %1$d ms</string>
+    <string name="aec_on">Echo cancellation (AEC3) converging</string>
+    <string name="aec_on_erle">Echo cancellation (AEC3): %1$d dB removed</string>
+    <string name="aec_off">Echo cancellation off</string>
+    <string name="aec_unavailable">AEC3 not included in this build</string>
+    <string name="notches_active">Anti-feedback: %1$d filter(s) active</string>
+    <string name="feedback_off">Anti-feedback off</string>
+    <string name="ducking_active">Voice detected · music %1$s</string>
+    <string name="xruns">%1$d audio glitches</string>
+
+    <string name="section_player">Music</string>
+    <string name="nothing_playing">No song playing</string>
+    <string name="add_songs">Add</string>
+    <string name="remove_song">Remove</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+
+    <string name="section_mix">Mix</string>
+    <string name="voice_volume">Voice volume</string>
+    <string name="music_volume">Music volume</string>
+    <string name="ducking">Ducking (music under voice)</string>
+    <string name="duck_attack">Ducking attack</string>
+    <string name="duck_release">Ducking release</string>
+    <string name="gate_threshold">Noise gate threshold</string>
+    <string name="more">More settings</string>
+    <string name="less">Fewer settings</string>
+
+    <string name="section_protection">Protection</string>
+    <string name="anti_feedback">Anti-feedback</string>
+    <string name="anti_feedback_hint">Detects howling and places narrow notch filters</string>
+    <string name="sensitivity">Sensitivity</string>
+    <string name="echo_cancel">Echo cancellation</string>
+    <string name="echo_cancel_hint">Removes the speaker\'s sound picked up by the microphone</string>
+
+    <string name="section_tone">Tone</string>
+    <string name="eq_low">Bass</string>
+    <string name="eq_mid">Mids</string>
+    <string name="eq_high">Treble</string>
+    <string name="reverb">Light reverb</string>
+    <string name="reverb_amount">Reverb amount</string>
+
+    <string name="notification_channel">Live session</string>
+    <string name="notification_title">Auravox Live is on</string>
+    <string name="notification_text">Microphone live on the speaker</string>
+    <string name="action_stop_live">Stop</string>
+
+    <string name="update_title">Update %1$s (%2$d)</string>
+    <string name="update_permission_message">Allow Auravox Live to install apps to apply the update.</string>
+    <string name="update_allow">Allow</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_failed">The download failed.</string>
+    <string name="update_retry">Retry</string>
+    <string name="update_later">Later</string>
+</resources>

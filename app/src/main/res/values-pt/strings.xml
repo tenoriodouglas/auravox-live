@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="start_live">Entrar ao vivo</string>
+    <string name="stop_live">Parar</string>
+    <string name="starting_live">Iniciando…</string>
+    <string name="mute">Silenciar microfone</string>
+    <string name="unmute">Ativar microfone</string>
+    <string name="error_audio">Não foi possível abrir o microfone ou a caixa de som.</string>
+    <string name="error_permission">É preciso permitir o uso do microfone.</string>
+
+    <string name="route_speaker">Alto-falante do celular</string>
+    <string name="route_external">Caixa externa</string>
+    <string name="speaker_warning">Tocando no alto-falante do celular, colado ao microfone. Conecte uma caixa Bluetooth para usar ao vivo.</string>
+    <string name="feedback_alert">Microfonia contida em %1$s</string>
+
+    <string name="section_meters">Monitor</string>
+    <string name="meter_mic">Microfone</string>
+    <string name="meter_output">Saída</string>
+    <string name="latency_estimated">Latência ≈ %1$d ms</string>
+    <string name="latency_measured"> · medida %1$d ms</string>
+    <string name="aec_on">Cancelamento de eco (AEC3) convergindo</string>
+    <string name="aec_on_erle">Cancelamento de eco (AEC3): %1$d dB removidos</string>
+    <string name="aec_off">Cancelamento de eco desligado</string>
+    <string name="aec_unavailable">AEC3 não incluído nesta build</string>
+    <string name="notches_active">Anti-microfonia: %1$d filtro(s) ativo(s)</string>
+    <string name="feedback_off">Anti-microfonia desligado</string>
+    <string name="ducking_active">Voz detectada · música %1$s</string>
+    <string name="xruns">%1$d falhas de áudio</string>
+
+    <string name="section_player">Música</string>
+    <string name="nothing_playing">Nenhuma música tocando</string>
+    <string name="add_songs">Adicionar</string>
+    <string name="remove_song">Remover</string>
+    <string name="play">Tocar</string>
+    <string name="pause">Pausar</string>
+    <string name="next">Próxima</string>
+    <string name="previous">Anterior</string>
+
+    <string name="section_mix">Mixagem</string>
+    <string name="voice_volume">Volume da voz</string>
+    <string name="music_volume">Volume da música</string>
+    <string name="ducking">Ducking (música abaixa com a voz)</string>
+    <string name="duck_attack">Ataque do ducking</string>
+    <string name="duck_release">Retorno do ducking</string>
+    <string name="gate_threshold">Limiar do noise gate</string>
+    <string name="more">Mais ajustes</string>
+    <string name="less">Menos ajustes</string>
+
+    <string name="section_protection">Proteção</string>
+    <string name="anti_feedback">Anti-microfonia</string>
+    <string name="anti_feedback_hint">Detecta apitos e aplica filtros notch estreitos</string>
+    <string name="sensitivity">Sensibilidade</string>
+    <string name="echo_cancel">Cancelamento de eco</string>
+    <string name="echo_cancel_hint">Remove o som da caixa captado pelo microfone</string>
+
+    <string name="section_tone">Timbre</string>
+    <string name="eq_low">Graves</string>
+    <string name="eq_mid">Médios</string>
+    <string name="eq_high">Agudos</string>
+    <string name="reverb">Reverb leve</string>
+    <string name="reverb_amount">Intensidade do reverb</string>
+
+    <string name="notification_channel">Sessão ao vivo</string>
+    <string name="notification_title">Auravox Live ligado</string>
+    <string name="notification_text">Microfone ao vivo na caixa de som</string>
+    <string name="action_stop_live">Parar</string>
+
+    <string name="update_title">Atualização %1$s (%2$d)</string>
+    <string name="update_permission_message">Permita que o Auravox Live instale apps para aplicar a atualização.</string>
+    <string name="update_allow">Permitir</string>
+    <string name="update_downloading">Baixando atualização…</string>
+    <string name="update_failed">O download falhou.</string>
+    <string name="update_retry">Tentar de novo</string>
+    <string name="update_later">Depois</string>
+</resources>

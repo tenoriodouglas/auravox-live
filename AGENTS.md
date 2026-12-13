@@ -1,0 +1,26 @@
+# Guia de manutenção
+
+Contexto para quem continua o desenvolvimento. Visão geral no [README](README.md), arquitetura em
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Regras do dono do projeto
+
+- **Sem referências a ferramentas de IA** em código, comentários, commits ou PRs.
+- Comentários de código **em inglês**, curtos e explicativos. Interface em pt-BR (`values-pt/`), `values/` em inglês.
+- Código bem estruturado: MVVM no app, engine C++ sem alocação nem trava na thread de áudio.
+- CI/CD completo; secrets nunca no código; workflows pulam deploy com aviso quando falta secret.
+- Respostas ao dono: em português, breves e diretas.
+
+## Invariantes do engine
+
+- Nada no callback de áudio aloca, trava ou chama JNI. Os testes `AllocationScope` verificam isso — mantenha-os.
+- Ids em `LiveParams.h` / `Telemetry.h` espelhados em `LiveParam.kt` / `Telemetry.kt` (`NativeContractTest`).
+- Ordem: AEC antes do gate (ver arquitetura).
+- Versão do WebRTC APM fixada em `tools/build-webrtc-apm.sh` (tag + commit); mudar invalida o cache do CI.
+
+## Como validar antes de enviar
+
+```bash
+./gradlew spotlessApply spotlessCheck testDebugUnitTest lintDebug :app:assembleDebug -Pauravox.requireAec3=true
+cmake -S engine/src/test/cpp -B build/native-tests -DAV_SANITIZE=ON && cmake --build build/native-tests && ctest --test-dir build/native-tests
+```

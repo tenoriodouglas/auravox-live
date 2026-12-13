@@ -1,0 +1,20 @@
+*.iml
+.gradle/
+.kotlin/
+build/
+local.properties
+keystore.properties
+.idea/
+.cxx/
+.externalNativeBuild/
+.DS_Store
+captures/
+
+# Built by tools/build-webrtc-apm.sh (cached in CI)
+third_party/
+
+# APKs are published to the rolling release, never committed
+release-apk/
+*.apk
+*.aab
+
