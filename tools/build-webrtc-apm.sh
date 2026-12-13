@@ -78,8 +78,14 @@ else
   setup_args+=(-Dc_args=-fPIC -Dcpp_args=-fPIC)
 fi
 
-meson setup "$build" "$src" "${setup_args[@]}" --wrap-mode=default > "$work/setup-$target.log"
-ninja -C "$build" > "$work/ninja-$target.log"
+# Logs stay quiet on success but are dumped on failure (CI has no other way to see them).
+run_logged() {
+  local log="$1"
+  shift
+  "$@" > "$log" 2>&1 || { echo "failed: $*"; tail -n 80 "$log"; exit 1; }
+}
+run_logged "$work/setup-$target.log" meson setup "$build" "$src" "${setup_args[@]}" --wrap-mode=default
+run_logged "$work/ninja-$target.log" ninja -C "$build"
 meson install -C "$build" --no-rebuild > /dev/null
 
 # Bundled abseil is not installed by meson, and its build-tree archives are thin (they only
