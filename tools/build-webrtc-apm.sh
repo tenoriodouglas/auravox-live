@@ -75,7 +75,8 @@ endian = 'little'
 CROSS
   setup_args+=(--cross-file "$cross" -Dgnustl=disabled)
 else
-  setup_args+=(-Dc_args=-fPIC -Dcpp_args=-fPIC)
+  # Upstream headers miss <cstdint>; GCC's libstdc++ no longer pulls it in transitively.
+  setup_args+=(-Dc_args=-fPIC "-Dcpp_args=['-fPIC', '-include', 'cstdint']")
 fi
 
 # Logs stay quiet on success but are dumped on failure (CI has no other way to see them).
