@@ -1,7 +1,6 @@
 package com.auravox.live.session
 
 import android.net.Uri
-import com.auravox.live.data.Track
 
 /** Lifecycle of the live session as seen by the UI. */
 sealed interface SessionStatus {
@@ -15,8 +14,6 @@ sealed interface SessionStatus {
 
     enum class Reason { AUDIO_DEVICE, PERMISSION }
 }
-
-data class NowPlaying(val track: Track?, val playing: Boolean, val positionMs: Long = 0, val durationMs: Long = 0)
 
 /** Recording of the final mix. */
 sealed interface RecordingState {

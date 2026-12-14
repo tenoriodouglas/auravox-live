@@ -21,23 +21,41 @@
     <string name="aec_off">Cancelamento de eco desligado</string>
     <string name="aec_unavailable">AEC3 não incluído nesta build</string>
     <string name="feedback_off">Anti-microfonia desligado</string>
-    <string name="ducking_active">Voz detectada · música %1$s</string>
 
-    <string name="section_player">Música</string>
-    <string name="nothing_playing">Nenhuma música tocando</string>
-    <string name="add_songs">Adicionar</string>
-    <string name="remove_song">Remover</string>
+    <string name="section_player">Música (Spotify)</string>
     <string name="play">Tocar</string>
     <string name="pause">Pausar</string>
     <string name="next">Próxima</string>
     <string name="previous">Anterior</string>
 
+    <string name="music_ducked">Voz detectada · música abaixada</string>
+    <string name="duck_music">Abaixar a música quando eu cantar ou falar</string>
+    <string name="duck_music_hint">O Android abaixa e devolve o volume do Spotify</string>
+    <string name="shuffle">Aleatório</string>
+    <string name="back">Voltar</string>
+    <string name="close">Fechar</string>
+    <string name="share_play">Tocar no Auravox Live</string>
+    <string name="spotify_connecting">Conectando ao Spotify…</string>
+    <string name="spotify_not_installed">Instale o app do Spotify para tocar música.</string>
+    <string name="spotify_install">Instalar Spotify</string>
+    <string name="spotify_not_logged_in">Entre na sua conta no app do Spotify.</string>
+    <string name="spotify_not_authorized">Permita que o Auravox Live controle o Spotify.</string>
+    <string name="spotify_offline">O Spotify precisa de internet para conectar.</string>
+    <string name="spotify_outdated">Atualize o app do Spotify.</string>
+    <string name="spotify_failed">Não foi possível conectar ao Spotify.</string>
+    <string name="spotify_connect">Conectar</string>
+    <string name="spotify_open">Abrir Spotify</string>
+    <string name="spotify_nothing_playing">Nada tocando. Escolha algo na biblioteca ou compartilhe uma música pelo Spotify.</string>
+    <string name="spotify_library">Biblioteca</string>
+    <string name="spotify_library_title">Biblioteca do Spotify</string>
+    <string name="spotify_library_empty">Nada aqui.</string>
+    <string name="spotify_share_hint">Dica: no Spotify, Compartilhar → Auravox Live toca a música, álbum ou playlist aqui.</string>
+    <string name="spotify_echo_hint">O Spotify toca fora do app, então o cancelamento de eco não consegue tirá-lo do microfone: cante perto do microfone e longe da caixa.</string>
+    <string name="spotify_link_invalid">Isto não é um link de música, álbum ou playlist do Spotify.</string>
+
     <string name="section_mix">Mixagem</string>
     <string name="voice_volume">Volume da voz</string>
-    <string name="music_volume">Volume da música</string>
-    <string name="ducking">Ducking (música abaixa com a voz)</string>
-    <string name="duck_attack">Ataque do ducking</string>
-    <string name="duck_release">Retorno do ducking</string>
+    <string name="duck_release">Música volta após</string>
     <string name="gate_threshold">Limiar do noise gate</string>
     <string name="more">Mais ajustes</string>
     <string name="less">Menos ajustes</string>
@@ -83,14 +101,12 @@
         <item quantity="other">%1$d falhas de áudio</item>
     </plurals>
 
-    <string name="record_start">Gravar a apresentação</string>
+    <string name="record_start">Gravar a voz (o Spotify não entra na gravação)</string>
     <string name="record_stop">Parar gravação</string>
     <string name="recording_now">● Gravando %1$s</string>
-    <string name="recording_saved">Gravação salva em Música/Auravox Live</string>
+    <string name="recording_saved">Gravação da voz salva em Música/Auravox Live</string>
     <string name="recording_failed">Não foi possível salvar a gravação.</string>
 
-    <string name="crossfade">Transição entre músicas</string>
-    <string name="crossfade_off">Desligada (sem pausa)</string>
     <string name="repeat_off">Repetir desligado</string>
     <string name="repeat_all">Repetir playlist</string>
     <string name="repeat_one">Repetir música</string>

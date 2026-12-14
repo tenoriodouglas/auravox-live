@@ -6,9 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 internal data class SerializableSettings(
     val voiceGainDb: Float = DEFAULTS.voiceGainDb,
-    val musicGainDb: Float = DEFAULTS.musicGainDb,
-    val duckDepthDb: Float = DEFAULTS.duckDepthDb,
-    val duckAttackMs: Float = DEFAULTS.duckAttackMs,
+    val duckMusic: Boolean = DEFAULTS.duckMusic,
     val duckReleaseMs: Float = DEFAULTS.duckReleaseMs,
     val antiFeedback: Boolean = DEFAULTS.antiFeedback,
     val feedbackSensitivity: Float = DEFAULTS.feedbackSensitivity,
@@ -28,16 +26,12 @@ internal data class SerializableSettings(
     val tuneSpeedMs: Float = DEFAULTS.tuneSpeedMs,
     val voiceBody: Float = DEFAULTS.voiceBody,
     val doubler: Float = DEFAULTS.doubler,
-    val crossfadeSeconds: Float = DEFAULTS.crossfadeSeconds,
-    val repeat: String = DEFAULTS.repeat.name,
     val micChoice: String = DEFAULTS.micChoice.name
 ) {
     // Mute is deliberately not persisted: a fresh session must never start silent.
     fun toSettings() = LiveSettings(
         voiceGainDb = voiceGainDb,
-        musicGainDb = musicGainDb,
-        duckDepthDb = duckDepthDb,
-        duckAttackMs = duckAttackMs,
+        duckMusic = duckMusic,
         duckReleaseMs = duckReleaseMs,
         antiFeedback = antiFeedback,
         feedbackSensitivity = feedbackSensitivity,
@@ -57,8 +51,6 @@ internal data class SerializableSettings(
         tuneSpeedMs = tuneSpeedMs,
         voiceBody = voiceBody,
         doubler = doubler,
-        crossfadeSeconds = crossfadeSeconds,
-        repeat = enumOr(repeat, DEFAULTS.repeat),
         micChoice = enumOr(micChoice, DEFAULTS.micChoice)
     )
 
@@ -67,9 +59,7 @@ internal data class SerializableSettings(
 
         fun from(s: LiveSettings) = SerializableSettings(
             voiceGainDb = s.voiceGainDb,
-            musicGainDb = s.musicGainDb,
-            duckDepthDb = s.duckDepthDb,
-            duckAttackMs = s.duckAttackMs,
+            duckMusic = s.duckMusic,
             duckReleaseMs = s.duckReleaseMs,
             antiFeedback = s.antiFeedback,
             feedbackSensitivity = s.feedbackSensitivity,
@@ -89,8 +79,6 @@ internal data class SerializableSettings(
             tuneSpeedMs = s.tuneSpeedMs,
             voiceBody = s.voiceBody,
             doubler = s.doubler,
-            crossfadeSeconds = s.crossfadeSeconds,
-            repeat = s.repeat.name,
             micChoice = s.micChoice.name
         )
 

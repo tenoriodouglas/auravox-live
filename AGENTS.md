@@ -19,6 +19,9 @@ Contexto para quem continua o desenvolvimento. Visão geral no [README](README.m
 - Pedidos de controle que não são parâmetros (calibração, limpar calibração) usam atômicos próprios, nunca o
   `ParamStore`: o `touchAll()` de um restart reaplicaria o comando.
 - Calibração sobrevive a restart na mesma taxa (`FeedbackSuppressor::softReset`).
+- Música só pelo Spotify (App Remote): o app nunca recebe o áudio dele. Ducking = foco de áudio; não tente usá-lo
+  como referência do AEC nem gravá-lo (é protegido).
+- Spotify: Client ID público em `app/build.gradle.kts`; pacote + SHA-1 de cada chave de assinatura registrados no painel.
 - Versão do WebRTC APM fixada em `tools/build-webrtc-apm.sh` (tag + commit); mudar invalida o cache do CI.
 
 ## Como validar antes de enviar

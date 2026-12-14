@@ -12,8 +12,7 @@ class LiveSettingsTest {
         val ids = LiveSettings().toEngineParams().map { it.first }
         assertEquals(ids.size, ids.toSet().size)
         val expected = setOf(
-            LiveParam.VOICE_GAIN_DB, LiveParam.MUSIC_GAIN_DB, LiveParam.DUCK_DEPTH_DB, LiveParam.DUCK_ATTACK_MS,
-            LiveParam.DUCK_RELEASE_MS, LiveParam.ANTI_FEEDBACK, LiveParam.FEEDBACK_SENSITIVITY, LiveParam.EQ_LOW_DB,
+            LiveParam.VOICE_GAIN_DB, LiveParam.ANTI_FEEDBACK, LiveParam.FEEDBACK_SENSITIVITY, LiveParam.EQ_LOW_DB,
             LiveParam.EQ_MID_DB, LiveParam.EQ_HIGH_DB, LiveParam.REVERB_MIX, LiveParam.GATE_THRESHOLD_DB,
             LiveParam.ECHO_CANCEL, LiveParam.MIC_MUTED, LiveParam.COMP_THRESHOLD_DB, LiveParam.COMP_RATIO, LiveParam.TUNE_AMOUNT,
             LiveParam.TUNE_KEY, LiveParam.TUNE_SCALE, LiveParam.TUNE_SPEED_MS, LiveParam.VOICE_BODY, LiveParam.DOUBLER
@@ -33,7 +32,7 @@ class LiveSettingsTest {
 
     @Test
     fun codecRoundTripsAndNeverRestoresMute() {
-        val original = LiveSettings(voiceGainDb = 3f, duckDepthDb = 15f, reverbEnabled = true, micMuted = true)
+        val original = LiveSettings(voiceGainDb = 3f, duckMusic = false, duckReleaseMs = 2500f, reverbEnabled = true, micMuted = true)
         val decoded = SettingsCodec.decode(SettingsCodec.encode(original))!!
         assertEquals(original.copy(micMuted = false), decoded)
         assertFalse(decoded.micMuted)
@@ -54,17 +53,17 @@ class LiveSettingsTest {
             LiveSettings(
                 tuneEnabled = true,
                 tuneScale = TuneScale.DORIAN,
-                repeat = RepeatMode.OFF,
                 micChoice = MicChoice.BUILT_IN,
                 doubler = 0.3f
             )
         assertEquals(original, SettingsCodec.decode(SettingsCodec.encode(original)))
-        assertEquals(LiveSettings(), SettingsCodec.decode("""{"tuneScale":"LYDIAN","repeat":"SHUFFLE"}"""))
+        assertEquals(LiveSettings(), SettingsCodec.decode("""{"tuneScale":"LYDIAN","micChoice":"BLUETOOTH"}"""))
     }
 
     @Test
     fun codecToleratesOldAndBrokenData() {
-        assertEquals(LiveSettings(musicGainDb = -10f), SettingsCodec.decode("""{"musicGainDb":-10,"removedField":1}"""))
+        // Fields of the removed local player are ignored.
+        assertEquals(LiveSettings(voiceGainDb = 2f), SettingsCodec.decode("""{"voiceGainDb":2,"musicGainDb":-10,"repeat":"ONE"}"""))
         assertNull(SettingsCodec.decode("not json"))
     }
 }

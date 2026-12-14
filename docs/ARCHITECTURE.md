@@ -8,23 +8,36 @@ app (Kotlin/Compose, MVVM)                         engine (biblioteca Android)
 │ LiveScreen ← LiveViewModel           │          │ LiveEngine.kt / NativeBridge (JNI fino)│
 │      ↓                               │  params  │        ↓                               │
 │ LiveSessionController ───────────────┼─────────►│ C++: LiveEngine (Oboe full-duplex)     │
-│  ├ Settings / Playlist / Profiles    │ telemetria│      └ LiveProcessor (DSP, 10 ms)     │
-│  ├ MusicPlayer (MediaCodec) ─────────┼─ PCM ───►│        MusicSource (ring SPSC)         │
+│  ├ Settings / Profiles               │ telemetria│      └ LiveProcessor (DSP, 10 ms)     │
+│  ├ MusicDucker (foco de áudio) ◄ VAD │          │                                        │
 │  ├ MixRecorder (AAC) ◄───────────────┼─ PCM ────│        RecordTap (ring SPSC)           │
 │  ├ AudioRouteMonitor (saídas + mics) │          └────────────────────────────────────────┘
-│  └ LiveAudioService (foreground,     │
-│     sessão Media3)                   │
+│  └ LiveAudioService (foreground)     │
+│ SpotifyRemote (App Remote SDK) ──────┼── comandos/estado ──► app do Spotify (toca sozinho na caixa)
 │ update/ (auto-atualização, só debug) │
 └──────────────────────────────────────┘
 ```
 
+A música vem do app do Spotify, que toca no próprio fluxo de áudio; o Android mistura os dois na caixa. O áudio do
+Spotify é protegido (sem captura), então:
+
+- **não é referência do AEC**: o vazamento da música no microfone não é cancelado (só a voz que volta da caixa é).
+  Mitigação: microfone perto da boca e longe da caixa; o gate fecha nas pausas.
+- **ducking por foco de áudio**: com voz detectada (VAD do engine), o app pede foco `GAIN_TRANSIENT_MAY_DUCK` e o
+  Android abaixa o Spotify; devolve após o tempo de retorno sem voz (`DuckHold`).
+- **gravação só da voz**.
+- A calibração pausa o Spotify para a sala ficar em silêncio.
+
+O caminho de música do engine (`MusicSource`, ducking interno) continua no engine e nos testes nativos, mas o app não
+o usa.
+
 ## Cadeia de áudio (por quadro de 10 ms)
 
 ```
-mic ─► AEC3 ─► gate ─► anti-microfonia ─► autotune ─► voz encorpada ─► EQ ─► compressor ─► ganho voz ─┐
-         ▲                                                                       (+ dobra, reverb)    ├► mixer ─► limiter ─► saída BT
-música ─►│ resampler ─► ganho música ─► ducking (VAD da voz) ───────────────────────────────────────────┘    │  └► gravação
-         └──── referência do AEC = saída final (voz + música), alinhada ◄────────────────────────────────────┘
+mic ─► AEC3 ─► gate ─► anti-microfonia ─► autotune ─► voz encorpada ─► EQ ─► compressor ─► ganho voz
+         ▲                                                    └─► dobra, reverb ─► limiter ─► saída BT ─┬─► gravação
+         └──── referência do AEC = saída do engine, alinhada ◄──────────────────────────────────────────┘
+Spotify ─► fluxo próprio do Android (abaixado por foco de áudio quando há voz) ─► saída BT
 ```
 
 **Desvio da ordem pedida:** o AEC roda antes do gate. Um gate antes do AEC torna o caminho do eco não linear (corta o
@@ -52,8 +65,10 @@ o que importa.
 | Voz encorpada: shelf 180 Hz, presença 3,2 kHz, harmônicos por saturação e de-esser | corpo e brilho sem realçar o "s" |
 | Calibração da sala (ring-out): +9 dB em 8 s, recua 3 dB a cada microfonia achada | notches "fixos" (até 5) antes do show; sobrevivem a reconexão BT |
 | Gravação do mix final via ring SPSC → AAC/M4A em thread própria | nada de I/O no callback; mesma mixagem que a caixa toca |
-| Playlist como fluxo único: crossfade de potência igual ou gapless; taxa diferente → troca de fonte | transição sem buraco; o resampler do engine segue uma taxa por vez |
-| Media3 `SimpleBasePlayer` só espelha estado | tela bloqueada, notificação e botões da caixa sem um segundo caminho de áudio |
+| Spotify via App Remote SDK (o app do Spotify toca), tipos próprios (`SpotifyPlayback`, `SpotifyItem`) na UI | única forma oficial de tocar catálogo do Spotify; UI e testes não dependem do SDK |
+| Conexão com o Spotify por contagem (`retain`/`release`): tela visível ou show ativo | não segura o Spotify sem necessidade; reconecta sozinho em falhas transitórias |
+| Ducking do Spotify por foco de áudio + `DuckHold` | o áudio dele não passa pelo engine; o sistema faz o fade |
+| Sem MediaSession própria | tela bloqueada e botões da caixa já controlam o Spotify; uma segunda sessão roubaria os botões |
 
 ## Garantias testadas
 
@@ -61,7 +76,8 @@ o que importa.
   limiter, EQ, VAD/ducking, FFT, resampler, detector de microfonia (tom crescente, vogais, ruído, malha fechada),
   estimador de atraso, AEC3 com 250 ms de atraso (ERLE), autotune (afinação, escala, bypass limpo), voz encorpada,
   de-esser, dobra, calibração em malha fechada (com e sem), gravação e **zero alocações** com tudo ligado.
-- Testes JVM: configurações, presets/perfis, fila e repetição, crossfade/gapless, escolha de microfone, rota de áudio,
+- Testes JVM: configurações, presets/perfis, links do Spotify, posição extrapolada, retenção do ducking, escolha de
+  microfone, rota de áudio,
   manifesto de atualização e contrato JNI (ids de parâmetros/telemetria iguais em C++ e Kotlin).
 
 ## Atualização do app

@@ -1,9 +1,11 @@
 package com.auravox.live
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,6 +18,8 @@ import com.auravox.live.update.UpdateGate
 import com.auravox.live.update.UpdateViewModel
 
 class MainActivity : ComponentActivity() {
+    private val container get() = (application as LiveApplication).container
+    private lateinit var viewModel: LiveViewModel
     private var afterPermissions: (() -> Unit)? = null
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -27,16 +31,40 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val container = (application as LiveApplication).container
+        viewModel = LiveViewModel.provide(this, container)
         setContent {
             AuravoxLiveTheme {
                 LiveScreen(
-                    viewModel = LiveViewModel.provide(this, container),
+                    viewModel = viewModel,
                     requestPermissions = ::withPermissions
                 )
                 UpdateGate(UpdateViewModel.provide(this, container.updater))
             }
         }
+        if (savedInstanceState == null) handleShare(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleShare(intent)
+    }
+
+    // Spotify stays connected while the screen is visible; the live service holds it otherwise.
+    override fun onStart() {
+        super.onStart()
+        container.spotify.retain()
+    }
+
+    override fun onStop() {
+        container.spotify.release()
+        super.onStop()
+    }
+
+    /** "Share" from Spotify lands here: play the shared song, album or playlist. */
+    private fun handleShare(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        if (!viewModel.playLink(text)) Toast.makeText(this, R.string.spotify_link_invalid, Toast.LENGTH_LONG).show()
     }
 
     private fun hasMic() = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED

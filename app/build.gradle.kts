@@ -14,6 +14,10 @@ val localProperties = Properties().apply {
 
 fun secret(name: String): String? = localProperties.getProperty(name) ?: providers.environmentVariable(name).orNull
 
+// Registered in the Spotify developer dashboard together with the package names and the SHA-1 of debug.keystore.
+val spotifyClientId = "1e6d47dd3cef48e1a453c97d99419e5c"
+val spotifyRedirectUri = "auravox-live://spotify-callback"
+
 // Release signing is enabled only when a keystore is provided (CI deploy job or local.properties).
 val releaseKeystore = secret("KEYSTORE_FILE")?.let(::file)?.takeIf { it.exists() }
 
@@ -31,6 +35,9 @@ android {
         versionName = "0.1.0"
         // x86_64 covers emulators and ChromeOS.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        // Public identifier of the Spotify developer app (not a secret); overridable for forks.
+        buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"${secret("SPOTIFY_CLIENT_ID") ?: spotifyClientId}\"")
+        buildConfigField("String", "SPOTIFY_REDIRECT_URI", "\"$spotifyRedirectUri\"")
     }
 
     signingConfigs {
@@ -68,7 +75,7 @@ android {
 
     buildFeatures {
         compose = true
-        buildConfig = true // the updater reads BuildConfig.VERSION_CODE
+        buildConfig = true // updater version code and Spotify ids
     }
 
     compileOptions {
@@ -98,7 +105,9 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.media3.session)
+    // Spotify App Remote is only distributed as an AAR (github.com/spotify/android-sdk); it maps JSON with Gson.
+    implementation(files("libs/spotify-app-remote-release-0.8.0.aar"))
+    implementation(libs.gson)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)

@@ -7,14 +7,13 @@ import com.auravox.live.audio.AudioRoute
 import com.auravox.live.audio.AudioRouteMonitor
 import com.auravox.live.audio.Microphone
 import com.auravox.live.audio.MixRecorder
-import com.auravox.live.audio.MusicPlayer
+import com.auravox.live.audio.MusicDucker
 import com.auravox.live.data.LiveSettings
-import com.auravox.live.data.PlaylistRepository
 import com.auravox.live.data.SettingsRepository
-import com.auravox.live.data.Track
 import com.auravox.live.engine.LiveEngine
 import com.auravox.live.engine.Telemetry
 import com.auravox.live.service.LiveAudioService
+import com.auravox.live.spotify.SpotifyRemote
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,16 +29,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Single owner of the live session: engine lifecycle, parameters, internal player, recorder
+ * Single owner of the live session: engine lifecycle, parameters, recorder, Spotify ducking
  * and device handling. The foreground service drives start/stop; the UI observes the flows.
+ * Music comes from Spotify, which plays on its own; the session only ducks and pauses it.
  */
-class LiveSessionController(
-    private val context: Context,
-    private val settings: SettingsRepository,
-    private val playlist: PlaylistRepository
-) {
+class LiveSessionController(private val context: Context, private val settings: SettingsRepository, private val spotify: SpotifyRemote) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val player = MusicPlayer(context) { current -> PlayQueue.next(playlist.tracks.value, current, settings.settings.value.repeat) }
+    private val ducker = MusicDucker(context)
     private val recorder = MixRecorder(context)
     private val routeMonitor = AudioRouteMonitor(context)
     private var telemetryJob: Job? = null
@@ -52,8 +48,10 @@ class LiveSessionController(
     private val _telemetry = MutableStateFlow(Telemetry())
     val telemetry: StateFlow<Telemetry> = _telemetry.asStateFlow()
 
-    private val _nowPlaying = MutableStateFlow(NowPlaying(null, false))
-    val nowPlaying: StateFlow<NowPlaying> = _nowPlaying.asStateFlow()
+    private val _musicDucked = MutableStateFlow(false)
+
+    /** Whether other apps' music is currently lowered for the voice. */
+    val musicDucked: StateFlow<Boolean> = _musicDucked.asStateFlow()
 
     private val _recording = MutableStateFlow<RecordingState>(RecordingState.Idle)
     val recording: StateFlow<RecordingState> = _recording.asStateFlow()
@@ -62,7 +60,6 @@ class LiveSessionController(
     val microphones: StateFlow<List<Microphone>> = routeMonitor.microphones
 
     init {
-        player.crossfadeSeconds = settings.settings.value.crossfadeSeconds
         recorder.onFinished = { uri -> scope.launch { _recording.value = uri?.let(RecordingState::Saved) ?: RecordingState.Failed } }
         // Every settings change reaches the engine immediately (lock-free on the native side).
         scope.launch {
@@ -87,48 +84,13 @@ class LiveSessionController(
         context.startService(LiveAudioService.intent(context, LiveAudioService.ACTION_STOP))
     }
 
-    fun play(track: Track) {
-        if (_status.value != SessionStatus.Live) {
-            pendingTrack = track
-            startLive()
-            return
-        }
-        scope.launch {
-            val ok = withContext(Dispatchers.IO) { player.play(track) }
-            _nowPlaying.value = NowPlaying(if (ok) track else null, ok)
-        }
-    }
-
-    fun togglePause() {
-        val now = _nowPlaying.value
-        when {
-            now.track == null -> (playlist.tracks.value.firstOrNull() ?: return).let(::play)
-            now.playing -> pause()
-            else -> resume()
-        }
-    }
-
-    fun pause() {
-        player.pause()
-        _nowPlaying.value = _nowPlaying.value.copy(playing = false)
-    }
-
-    fun resume() {
-        val now = _nowPlaying.value
-        if (now.track == null) return togglePause()
-        if (_telemetry.value.musicFinished) return play(now.track)
-        player.resume()
-        _nowPlaying.value = now.copy(playing = true)
-    }
-
-    fun skip(offset: Int) {
-        PlayQueue.skip(playlist.tracks.value, _nowPlaying.value.track, offset)?.let(::play)
-    }
-
     fun refreshRoute() = routeMonitor.refresh()
 
-    /** Room ring-out before the show; see the engine's calibration. */
-    fun calibrate(start: Boolean) = LiveEngine.calibrate(start)
+    /** Room ring-out before the show; see the engine's calibration. Spotify is paused so the room is quiet. */
+    fun calibrate(start: Boolean) {
+        if (start) spotify.pause()
+        LiveEngine.calibrate(start)
+    }
 
     fun clearCalibration() = LiveEngine.clearCalibration()
 
@@ -149,25 +111,21 @@ class LiveSessionController(
 
     // ---- service callbacks ----
 
-    private var pendingTrack: Track? = null
-
     /** Called by the service once it is in the foreground. Returns false if audio could not start. */
     suspend fun onServiceStarted(): Boolean {
         applySettings(settings.settings.value)
         routeMonitor.refresh()
+        spotify.retain() // keeps the connection while the screen is off
         pinnedMicId = selectedMicId()
         val ok = withContext(Dispatchers.Default) { LiveEngine.start(pinnedMicId) }
         if (!ok) {
+            spotify.release()
             _status.value = SessionStatus.Failed(SessionStatus.Reason.AUDIO_DEVICE)
             return false
         }
         routeMonitor.start(::onDevicesChanged)
         _status.value = SessionStatus.Live
         startTelemetry()
-        pendingTrack?.let {
-            pendingTrack = null
-            play(it)
-        }
         return true
     }
 
@@ -177,12 +135,15 @@ class LiveSessionController(
 
     /** Called by the service when it stops; releases everything. */
     fun onServiceStopped() {
+        val wasRunning = telemetryJob != null
         telemetryJob?.cancel()
+        telemetryJob = null
         routeMonitor.stop()
         recorder.stop()
-        player.stop()
+        ducker.release()
+        _musicDucked.value = false
         LiveEngine.stop()
-        _nowPlaying.value = NowPlaying(null, false)
+        if (wasRunning) spotify.release()
         _telemetry.value = Telemetry()
         if (_status.value !is SessionStatus.Failed) _status.value = SessionStatus.Idle
     }
@@ -209,7 +170,6 @@ class LiveSessionController(
 
     private fun applySettings(s: LiveSettings) {
         s.toEngineParams().forEach { (id, value) -> LiveEngine.setParam(id, value) }
-        player.crossfadeSeconds = s.crossfadeSeconds
     }
 
     private fun startTelemetry() {
@@ -218,7 +178,7 @@ class LiveSessionController(
             while (isActive) {
                 val t = withContext(Dispatchers.Default) { LiveEngine.telemetry() }
                 _telemetry.value = t
-                updateNowPlaying(t)
+                updateDucking(t)
                 // A file cannot change rate midway: a new output rate ends the recording.
                 if (recorder.isRecording && t.sampleRate != recordingRate) recorder.stop()
                 delay(TELEMETRY_PERIOD_MS)
@@ -226,16 +186,11 @@ class LiveSessionController(
         }
     }
 
-    private suspend fun updateNowPlaying(t: Telemetry) {
-        val now = _nowPlaying.value
-        if (now.track == null) return
-        val progress = withContext(Dispatchers.Default) { player.progress() }
-        val playing = now.playing && !t.musicFinished
-        _nowPlaying.value = if (progress != null) {
-            NowPlaying(progress.track, playing, progress.positionMs, progress.durationMs)
-        } else {
-            now.copy(playing = playing)
-        }
+    private fun updateDucking(t: Telemetry) {
+        val s = settings.settings.value
+        // Never duck for the calibration's own howls or while muted.
+        val voice = t.voiceActive && !t.calibrating && !s.micMuted
+        _musicDucked.value = ducker.update(voice, s.duckMusic, s.duckReleaseMs.toLong(), SystemClock.elapsedRealtime())
     }
 
     private companion object {

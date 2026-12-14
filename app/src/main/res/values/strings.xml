@@ -23,23 +23,41 @@
     <string name="aec_off">Echo cancellation off</string>
     <string name="aec_unavailable">AEC3 not included in this build</string>
     <string name="feedback_off">Anti-feedback off</string>
-    <string name="ducking_active">Voice detected · music %1$s</string>
 
-    <string name="section_player">Music</string>
-    <string name="nothing_playing">No song playing</string>
-    <string name="add_songs">Add</string>
-    <string name="remove_song">Remove</string>
+    <string name="section_player">Music (Spotify)</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="next">Next</string>
     <string name="previous">Previous</string>
 
+    <string name="music_ducked">Voice detected · music lowered</string>
+    <string name="duck_music">Lower the music while I sing or speak</string>
+    <string name="duck_music_hint">Android fades Spotify down and back up</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="share_play">Play on Auravox Live</string>
+    <string name="spotify_connecting">Connecting to Spotify…</string>
+    <string name="spotify_not_installed">Install the Spotify app to play music.</string>
+    <string name="spotify_install">Install Spotify</string>
+    <string name="spotify_not_logged_in">Log in to your account in the Spotify app.</string>
+    <string name="spotify_not_authorized">Allow Auravox Live to control Spotify.</string>
+    <string name="spotify_offline">Spotify needs internet to connect.</string>
+    <string name="spotify_outdated">Update the Spotify app.</string>
+    <string name="spotify_failed">Could not connect to Spotify.</string>
+    <string name="spotify_connect">Connect</string>
+    <string name="spotify_open">Open Spotify</string>
+    <string name="spotify_nothing_playing">Nothing playing. Pick something from the library or share a song from Spotify.</string>
+    <string name="spotify_library">Library</string>
+    <string name="spotify_library_title">Spotify library</string>
+    <string name="spotify_library_empty">Nothing here.</string>
+    <string name="spotify_share_hint">Tip: in Spotify, Share → Auravox Live plays the song, album or playlist here.</string>
+    <string name="spotify_echo_hint">Spotify plays outside the app, so echo cancellation cannot remove it from the mic: sing close to the mic and keep it away from the speaker.</string>
+    <string name="spotify_link_invalid">This is not a Spotify song, album or playlist link.</string>
+
     <string name="section_mix">Mix</string>
     <string name="voice_volume">Voice volume</string>
-    <string name="music_volume">Music volume</string>
-    <string name="ducking">Ducking (music under voice)</string>
-    <string name="duck_attack">Ducking attack</string>
-    <string name="duck_release">Ducking release</string>
+    <string name="duck_release">Music returns after</string>
     <string name="gate_threshold">Noise gate threshold</string>
     <string name="more">More settings</string>
     <string name="less">Fewer settings</string>
@@ -83,14 +101,12 @@
         <item quantity="other">%1$d audio glitches</item>
     </plurals>
 
-    <string name="record_start">Record the show</string>
+    <string name="record_start">Record the voice (Spotify is not recorded)</string>
     <string name="record_stop">Stop recording</string>
     <string name="recording_now">● Recording %1$s</string>
-    <string name="recording_saved">Recording saved to Music/Auravox Live</string>
+    <string name="recording_saved">Voice recording saved to Music/Auravox Live</string>
     <string name="recording_failed">The recording could not be saved.</string>
 
-    <string name="crossfade">Crossfade between songs</string>
-    <string name="crossfade_off">Off (gapless)</string>
     <string name="repeat_off">Repeat off</string>
     <string name="repeat_all">Repeat playlist</string>
     <string name="repeat_one">Repeat song</string>

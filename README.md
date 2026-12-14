@@ -1,17 +1,17 @@
 # Auravox Live
 
-Modo ao vivo do Auravox: o celular vira microfone para uma caixa Bluetooth (A2DP), toca música junto e evita
-microfonia.
+Modo ao vivo do Auravox: o celular vira microfone para uma caixa Bluetooth (A2DP), com música do Spotify junto, e
+evita microfonia.
 
 - Voz em tempo real (Oboe/AAudio, baixa latência).
-- Player interno (MP3/AAC/FLAC/WAV) mixado no engine — a música é referência do cancelamento de eco.
+- Música pelo Spotify (App Remote SDK): tocar/pausar, pular, aleatório, repetir, busca na posição, capa, biblioteca e
+  "Compartilhar → Auravox Live" a partir do Spotify. Requer o app do Spotify instalado (Premium para escolher faixas).
 - Anti-microfonia: detecção por FFT + até 8 notches dinâmicos, AEC3 (WebRTC) com compensação do atraso do BT.
 - Calibração da sala antes do show: acha e trava as frequências que microfonariam.
 - Voz: autotune (tom, escala, intensidade, velocidade), voz encorpada (calor, presença, harmônicos, de-esser) e dobra.
-- Gate, compressor, limiter, EQ (graves/médios/agudos), reverb leve e ducking da música pela voz.
+- Gate, compressor, limiter, EQ (graves/médios/agudos), reverb leve; o Spotify abaixa quando você canta/fala.
 - Presets (Natural, Fala, Karaokê, Canto ao vivo) e perfis salvos pelo usuário.
-- Player com transição entre músicas (crossfade ou sem pausa) e repetição; controles na tela bloqueada e nos botões da caixa.
-- Gravação da apresentação (voz + música) em Música/Auravox Live.
+- Gravação da voz processada em Música/Auravox Live (o áudio do Spotify é protegido e não entra).
 - Escolha do microfone (celular, USB ou com fio; nunca Bluetooth).
 - Medidores, afinador, alerta de microfonia, estado do cancelamento de eco e latência. Funciona com a tela bloqueada.
 
@@ -22,6 +22,14 @@ Detalhes técnicos: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 Baixe `auravox-live-latest-debug.apk` na release **apk-latest** (gerada a cada push na `main`). Ela instala como
 `com.auravox.live.debug` e se atualiza sozinha.
 > Enquanto o repositório for privado, o download automático não funciona (o GitHub exige login); instale manualmente.
+
+## Spotify
+
+O app usa o Client ID público `1e6d47dd3cef48e1a453c97d99419e5c` (sobrescrevível por `SPOTIFY_CLIENT_ID` em
+`local.properties` ou no ambiente). No painel do Spotify ficam registrados o redirect `auravox-live://spotify-callback`
+e os pacotes `com.auravox.live` e `com.auravox.live.debug` com o SHA-1 de `app/debug.keystore`; uma chave de release
+diferente precisa ter o SHA-1 adicionado lá. O SDK (`app/libs/spotify-app-remote-release-0.8.0.aar`) só é distribuído
+em github.com/spotify/android-sdk.
 
 ## Compilar
 

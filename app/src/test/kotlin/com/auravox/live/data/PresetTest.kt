@@ -7,12 +7,11 @@ import org.junit.Test
 class PresetTest {
     private val mine = LiveSettings(
         voiceGainDb = 4f,
-        musicGainDb = -12f,
+        duckMusic = false,
+        duckReleaseMs = 3000f,
         antiFeedback = false,
         feedbackSensitivity = 0.9f,
         echoCancel = false,
-        crossfadeSeconds = 6f,
-        repeat = RepeatMode.ONE,
         micChoice = MicChoice.EXTERNAL
     )
 
@@ -21,11 +20,11 @@ class PresetTest {
         Preset.entries.forEach { preset ->
             val s = preset.applyTo(mine)
             assertEquals(preset.name, mine.voiceGainDb, s.voiceGainDb)
-            assertEquals(mine.musicGainDb, s.musicGainDb)
+            assertEquals(mine.duckMusic, s.duckMusic)
+            assertEquals(mine.duckReleaseMs, s.duckReleaseMs)
             assertEquals(mine.antiFeedback, s.antiFeedback)
             assertEquals(mine.feedbackSensitivity, s.feedbackSensitivity)
             assertEquals(mine.echoCancel, s.echoCancel)
-            assertEquals(mine.repeat, s.repeat)
             assertEquals(mine.micChoice, s.micChoice)
             assertEquals(s, s.sanitized())
         }

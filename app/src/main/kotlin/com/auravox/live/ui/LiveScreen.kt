@@ -1,8 +1,6 @@
 package com.auravox.live.ui
 
 import android.os.SystemClock
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,22 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Usb
@@ -42,11 +31,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,12 +58,9 @@ import com.auravox.live.R
 import com.auravox.live.audio.AudioRoute
 import com.auravox.live.data.LiveSettings
 import com.auravox.live.data.LiveSettings.Ranges
-import com.auravox.live.data.RepeatMode
-import com.auravox.live.data.Track
 import com.auravox.live.engine.EchoBackend
 import com.auravox.live.engine.EchoState
 import com.auravox.live.engine.Telemetry
-import com.auravox.live.session.NowPlaying
 import com.auravox.live.session.RecordingState
 import com.auravox.live.session.SessionStatus
 import com.auravox.live.ui.components.LabeledSlider
@@ -95,8 +78,11 @@ fun LiveScreen(viewModel: LiveViewModel, requestPermissions: (() -> Unit) -> Uni
     val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
     val route by viewModel.route.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val playlist by viewModel.playlist.collectAsStateWithLifecycle()
-    val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
+    val musicDucked by viewModel.musicDucked.collectAsStateWithLifecycle()
+    val spotifyConnection by viewModel.spotifyConnection.collectAsStateWithLifecycle()
+    val spotifyPlayback by viewModel.spotifyPlayback.collectAsStateWithLifecycle()
+    val spotifyCover by viewModel.spotifyCover.collectAsStateWithLifecycle()
+    val library by viewModel.library.collectAsStateWithLifecycle()
     val alertHz by viewModel.feedbackAlert.collectAsStateWithLifecycle()
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val microphones by viewModel.microphones.collectAsStateWithLifecycle()
@@ -104,8 +90,8 @@ fun LiveScreen(viewModel: LiveViewModel, requestPermissions: (() -> Unit) -> Uni
     val live = status == SessionStatus.Live
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        viewModel.addTracks(uris)
+    library?.let { state ->
+        LibraryDialog(state, viewModel::image, viewModel::openLibraryItem, viewModel::libraryBack, viewModel::closeLibrary)
     }
 
     Scaffold(
@@ -133,30 +119,12 @@ fun LiveScreen(viewModel: LiveViewModel, requestPermissions: (() -> Unit) -> Uni
             }
             item { FeedbackAlert(alertHz) }
             if (route.feedbackRisk && status == SessionStatus.Live) item { SpeakerWarning() }
-            item { MetersCard(telemetry, settings) }
+            item { MetersCard(telemetry, settings, musicDucked) }
+            item { SpotifyCard(spotifyConnection, spotifyPlayback, spotifyCover, viewModel) }
             item {
                 PresetsCard(profiles, viewModel::applyPreset, viewModel::applyProfile, viewModel::saveProfile, viewModel::deleteProfile)
             }
             item { VoiceCard(settings, telemetry, viewModel::update) }
-            item {
-                PlayerCard(
-                    nowPlaying = nowPlaying,
-                    settings = settings,
-                    update = viewModel::update,
-                    onAdd = { picker.launch(arrayOf("audio/*")) },
-                    onTogglePause = { requestPermissions { viewModel.togglePause() } },
-                    onNext = viewModel::next,
-                    onPrevious = viewModel::previous
-                )
-            }
-            items(playlist, key = { it.uri.toString() }) { track ->
-                TrackRow(
-                    track = track,
-                    current = track == nowPlaying.track,
-                    onPlay = { requestPermissions { viewModel.play(track) } },
-                    onRemove = { viewModel.removeTrack(track) }
-                )
-            }
             item { MixCard(settings, viewModel::update) }
             item {
                 ProtectionCard(settings, telemetry, viewModel::update) {
@@ -312,7 +280,7 @@ private fun SpeakerWarning() {
 }
 
 @Composable
-private fun MetersCard(t: Telemetry, settings: LiveSettings) {
+private fun MetersCard(t: Telemetry, settings: LiveSettings, musicDucked: Boolean) {
     SectionCard(stringResource(R.string.section_meters)) {
         Text(stringResource(R.string.meter_mic), style = MaterialTheme.typography.labelMedium)
         val micDesc = stringResource(R.string.meter_mic)
@@ -361,9 +329,9 @@ private fun MetersCard(t: Telemetry, settings: LiveSettings) {
                 MaterialTheme.colorScheme.onSurfaceVariant
             }
         )
-        if (t.voiceActive) {
+        if (musicDucked) {
             Text(
-                stringResource(R.string.ducking_active, formatDb(t.duckGainDb)),
+                stringResource(R.string.music_ducked),
                 style = MaterialTheme.typography.bodySmall,
                 color = LiveColors.Ok
             )
@@ -379,124 +347,28 @@ private fun MetersCard(t: Telemetry, settings: LiveSettings) {
 }
 
 @Composable
-private fun PlayerCard(
-    nowPlaying: NowPlaying,
-    settings: LiveSettings,
-    update: ((LiveSettings) -> LiveSettings) -> Unit,
-    onAdd: () -> Unit,
-    onTogglePause: () -> Unit,
-    onNext: () -> Unit,
-    onPrevious: () -> Unit
-) {
-    SectionCard(stringResource(R.string.section_player)) {
-        Text(
-            nowPlaying.track?.title ?: stringResource(R.string.nothing_playing),
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (nowPlaying.track != null && nowPlaying.durationMs > 0) {
-            LinearProgressIndicator(
-                progress = { (nowPlaying.positionMs.toFloat() / nowPlaying.durationMs).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                "${formatTime(nowPlaying.positionMs)} / ${formatTime(nowPlaying.durationMs)}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            IconButton(onClick = onPrevious) { Icon(Icons.Filled.SkipPrevious, stringResource(R.string.previous)) }
-            FilledIconButton(onClick = onTogglePause) {
-                Icon(
-                    if (nowPlaying.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    stringResource(if (nowPlaying.playing) R.string.pause else R.string.play)
-                )
-            }
-            IconButton(onClick = onNext) { Icon(Icons.Filled.SkipNext, stringResource(R.string.next)) }
-            RepeatButton(settings.repeat) { mode -> update { it.copy(repeat = mode) } }
-            Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = onAdd) {
-                Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.add_songs))
-            }
-        }
-        LabeledSlider(
-            stringResource(R.string.crossfade),
-            settings.crossfadeSeconds,
-            Ranges.CROSSFADE,
-            if (settings.crossfadeSeconds < 0.5f) stringResource(R.string.crossfade_off) else "%.0f s".format(settings.crossfadeSeconds),
-            { v -> update { it.copy(crossfadeSeconds = if (v < 0.5f) 0f else v) } }
-        )
-    }
-}
-
-@Composable
-private fun RepeatButton(mode: RepeatMode, onChange: (RepeatMode) -> Unit) {
-    val next = RepeatMode.entries[(mode.ordinal + 1) % RepeatMode.entries.size]
-    val label = stringResource(
-        when (mode) {
-            RepeatMode.OFF -> R.string.repeat_off
-            RepeatMode.ALL -> R.string.repeat_all
-            RepeatMode.ONE -> R.string.repeat_one
-        }
-    )
-    IconButton(onClick = { onChange(next) }) {
-        Icon(
-            if (mode == RepeatMode.ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
-            contentDescription = label,
-            tint = if (mode == RepeatMode.OFF) LiveColors.Muted else MaterialTheme.colorScheme.primary
-        )
-    }
-}
-
-@Composable
-private fun TrackRow(track: Track, current: Boolean, onPlay: () -> Unit, onRemove: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        TextButton(onClick = onPlay, modifier = Modifier.weight(1f)) {
-            Text(
-                track.title,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, stringResource(R.string.remove_song)) }
-    }
-}
-
-@Composable
 private fun MixCard(s: LiveSettings, update: ((LiveSettings) -> LiveSettings) -> Unit) {
     var advanced by rememberSaveable { mutableStateOf(false) }
     SectionCard(stringResource(R.string.section_mix)) {
         LabeledSlider(stringResource(R.string.voice_volume), s.voiceGainDb, Ranges.VOICE_GAIN, formatDb(s.voiceGainDb), { v ->
             update { it.copy(voiceGainDb = v) }
         })
-        LabeledSlider(stringResource(R.string.music_volume), s.musicGainDb, Ranges.MUSIC_GAIN, formatDb(s.musicGainDb), { v ->
-            update { it.copy(musicGainDb = v) }
-        })
-        LabeledSlider(stringResource(R.string.ducking), s.duckDepthDb, Ranges.DUCK_DEPTH, formatDb(-s.duckDepthDb), { v ->
-            update { it.copy(duckDepthDb = v) }
-        })
+        LabeledSwitch(
+            stringResource(R.string.duck_music),
+            s.duckMusic,
+            { v -> update { it.copy(duckMusic = v) } },
+            supporting = stringResource(R.string.duck_music_hint)
+        )
+        LabeledSlider(
+            stringResource(R.string.duck_release),
+            s.duckReleaseMs,
+            Ranges.DUCK_RELEASE,
+            "%.1f s".format(s.duckReleaseMs / 1000f),
+            { v -> update { it.copy(duckReleaseMs = v) } },
+            enabled = s.duckMusic
+        )
         TextButton(onClick = { advanced = !advanced }) { Text(stringResource(if (advanced) R.string.less else R.string.more)) }
         if (advanced) {
-            LabeledSlider(stringResource(R.string.duck_attack), s.duckAttackMs, Ranges.DUCK_ATTACK, "${s.duckAttackMs.toInt()} ms", { v ->
-                update { it.copy(duckAttackMs = v) }
-            })
-            LabeledSlider(
-                stringResource(
-                    R.string.duck_release
-                ),
-                s.duckReleaseMs,
-                Ranges.DUCK_RELEASE,
-                "${s.duckReleaseMs.toInt()} ms",
-                { v ->
-                    update { it.copy(duckReleaseMs = v) }
-                }
-            )
             LabeledSlider(stringResource(R.string.gate_threshold), s.gateThresholdDb, Ranges.GATE, formatDb(s.gateThresholdDb), { v ->
                 update { it.copy(gateThresholdDb = v) }
             })
@@ -573,8 +445,3 @@ private fun ToneCard(s: LiveSettings, update: ((LiveSettings) -> LiveSettings) -
 }
 
 private fun formatHz(hz: Float) = if (hz >= 1000f) "%.1f kHz".format(hz / 1000f) else "${hz.toInt()} Hz"
-
-private fun formatTime(ms: Long): String {
-    val s = ms / 1000
-    return "%d:%02d".format(s / 60, s % 60)
-}
