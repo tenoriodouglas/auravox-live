@@ -19,6 +19,7 @@
     <string name="latency_estimated">Latência ≈ %1$d ms</string>
     <string name="latency_measured"> · medida %1$d ms</string>
     <string name="aec_off">Cancelamento de eco desligado</string>
+    <string name="aec_idle">Cancelamento de eco começa ao entrar ao vivo</string>
     <string name="aec_unavailable">AEC3 não incluído nesta build</string>
     <string name="feedback_off">Anti-microfonia desligado</string>
 
@@ -43,6 +44,8 @@
     <string name="spotify_offline">O Spotify precisa de internet para conectar.</string>
     <string name="spotify_outdated">Atualize o app do Spotify.</string>
     <string name="spotify_failed">Não foi possível conectar ao Spotify.</string>
+    <string name="spotify_no_response">O Spotify não respondeu. Abra o Spotify uma vez e toque em Autorizar.</string>
+    <string name="spotify_authorize">Autorizar</string>
     <string name="spotify_connect">Conectar</string>
     <string name="spotify_open">Abrir Spotify</string>
     <string name="spotify_nothing_playing">Nada tocando. Escolha algo na biblioteca ou compartilhe uma música pelo Spotify.</string>

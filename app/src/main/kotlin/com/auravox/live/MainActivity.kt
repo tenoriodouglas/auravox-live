@@ -11,11 +11,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.auravox.live.spotify.SpotifyAuth
 import com.auravox.live.ui.LiveScreen
 import com.auravox.live.ui.LiveViewModel
 import com.auravox.live.ui.theme.AuravoxLiveTheme
 import com.auravox.live.update.UpdateGate
 import com.auravox.live.update.UpdateViewModel
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val container get() = (application as LiveApplication).container
@@ -26,6 +31,10 @@ class MainActivity : ComponentActivity() {
         // Only the microphone is mandatory; Bluetooth names and notifications are best effort.
         if (result[Manifest.permission.RECORD_AUDIO] == true || hasMic()) afterPermissions?.invoke()
         afterPermissions = null
+    }
+
+    private val spotifyConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        viewModel.onSpotifyAuthorization(SpotifyAuth.error(result.resultCode, result.data))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,6 +48,11 @@ class MainActivity : ComponentActivity() {
                     requestPermissions = ::withPermissions
                 )
                 UpdateGate(UpdateViewModel.provide(this, container.updater))
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.spotifyAuthRequests.collect { spotifyConsent.launch(SpotifyAuth.intent(this@MainActivity)) }
             }
         }
         if (savedInstanceState == null) handleShare(intent)

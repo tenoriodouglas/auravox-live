@@ -11,7 +11,8 @@ sealed interface SpotifyConnection {
     data class Failed(val error: SpotifyError) : SpotifyConnection
 }
 
-enum class SpotifyError { NOT_INSTALLED, NOT_LOGGED_IN, NOT_AUTHORIZED, OFFLINE, OUTDATED, FAILED }
+/** Why Spotify is not connected; [NO_RESPONSE] is a connection attempt that timed out. */
+enum class SpotifyError { NOT_INSTALLED, NOT_LOGGED_IN, NOT_AUTHORIZED, OFFLINE, OUTDATED, NO_RESPONSE, FAILED }
 
 enum class SpotifyRepeat { OFF, ONE, ALL }
 

@@ -79,6 +79,9 @@ private const val SPOTIFY_PACKAGE = "com.spotify.music"
 interface SpotifyActions {
     fun connect()
 
+    /** Opens Spotify's consent screen, then connects. */
+    fun authorize()
+
     fun openLibrary()
 
     fun togglePause()
@@ -100,7 +103,7 @@ fun SpotifyCard(connection: SpotifyConnection, playback: SpotifyPlayback, cover:
         when (connection) {
             SpotifyConnection.Connected -> SpotifyPlayer(playback, cover, actions)
 
-            is SpotifyConnection.Failed -> SpotifyProblem(connection.error, actions::connect)
+            is SpotifyConnection.Failed -> SpotifyProblem(connection.error, actions)
 
             SpotifyConnection.Connecting, SpotifyConnection.Disconnected -> {
                 Text(stringResource(R.string.spotify_connecting), style = MaterialTheme.typography.bodyMedium)
@@ -229,7 +232,7 @@ private fun RepeatButton(mode: SpotifyRepeat, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SpotifyProblem(error: SpotifyError, onConnect: () -> Unit) {
+private fun SpotifyProblem(error: SpotifyError, actions: SpotifyActions) {
     val context = LocalContext.current
     val message = when (error) {
         SpotifyError.NOT_INSTALLED -> R.string.spotify_not_installed
@@ -237,6 +240,7 @@ private fun SpotifyProblem(error: SpotifyError, onConnect: () -> Unit) {
         SpotifyError.NOT_AUTHORIZED -> R.string.spotify_not_authorized
         SpotifyError.OFFLINE -> R.string.spotify_offline
         SpotifyError.OUTDATED -> R.string.spotify_outdated
+        SpotifyError.NO_RESPONSE -> R.string.spotify_no_response
         SpotifyError.FAILED -> R.string.spotify_failed
     }
     Text(stringResource(message), style = MaterialTheme.typography.bodyMedium, color = LiveColors.Warn)
@@ -245,13 +249,18 @@ private fun SpotifyProblem(error: SpotifyError, onConnect: () -> Unit) {
             SpotifyError.NOT_INSTALLED, SpotifyError.OUTDATED ->
                 OutlinedButton(onClick = { openStore(context) }) { Text(stringResource(R.string.spotify_install)) }
 
-            SpotifyError.NOT_LOGGED_IN ->
+            SpotifyError.NOT_LOGGED_IN, SpotifyError.NO_RESPONSE ->
                 OutlinedButton(onClick = { openSpotify(context) }) { Text(stringResource(R.string.spotify_open)) }
 
             else -> Unit
         }
-        if (error != SpotifyError.NOT_INSTALLED) {
-            TextButton(onClick = onConnect) { Text(stringResource(R.string.spotify_connect)) }
+        when (error) {
+            SpotifyError.NOT_INSTALLED -> Unit
+
+            SpotifyError.NOT_AUTHORIZED, SpotifyError.NO_RESPONSE ->
+                TextButton(onClick = actions::authorize) { Text(stringResource(R.string.spotify_authorize)) }
+
+            else -> TextButton(onClick = actions::connect) { Text(stringResource(R.string.spotify_connect)) }
         }
     }
 }

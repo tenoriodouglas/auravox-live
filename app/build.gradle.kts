@@ -108,6 +108,8 @@ dependencies {
     // Spotify App Remote is only distributed as an AAR (github.com/spotify/android-sdk); it maps JSON with Gson.
     implementation(files("libs/spotify-app-remote-release-0.8.0.aar"))
     implementation(libs.gson)
+    // Authorizes App Remote up front; its own consent screen can stall when Spotify is in the background.
+    implementation(libs.spotify.auth)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)

@@ -49,6 +49,10 @@ class SpotifyRemote(private val context: Context) {
     private var retryDelayMs = RETRY_MIN_MS
     private var users = 0
     private var idleJob: Job? = null
+    private var timeoutJob: Job? = null
+
+    // Bumped on every connect/disconnect so late callbacks of an abandoned attempt are ignored.
+    private var attempt = 0
 
     private val _connection = MutableStateFlow<SpotifyConnection>(SpotifyConnection.Disconnected)
     val connection: StateFlow<SpotifyConnection> = _connection.asStateFlow()
@@ -85,24 +89,49 @@ class SpotifyRemote(private val context: Context) {
         val state = _connection.value
         if (state == SpotifyConnection.Connected || state == SpotifyConnection.Connecting) return
         retryJob?.cancel()
+        val id = ++attempt
         _connection.value = SpotifyConnection.Connecting
         val params = ConnectionParams.Builder(BuildConfig.SPOTIFY_CLIENT_ID)
             .setRedirectUri(BuildConfig.SPOTIFY_REDIRECT_URI)
-            .showAuthView(true) // first use asks for permission inside Spotify
+            .showAuthView(false) // consent comes from SpotifyAuth; Spotify's own screen can hang
             .build()
         SpotifyAppRemote.connect(
             context,
             params,
             object : Connector.ConnectionListener {
-                override fun onConnected(appRemote: SpotifyAppRemote) = onRemoteConnected(appRemote)
+                override fun onConnected(appRemote: SpotifyAppRemote) {
+                    if (id == attempt) onRemoteConnected(appRemote) else SpotifyAppRemote.disconnect(appRemote)
+                }
 
                 // Also called when an open connection drops later.
-                override fun onFailure(error: Throwable) = onRemoteFailed(error)
+                override fun onFailure(error: Throwable) {
+                    if (id == attempt) onRemoteFailed(error)
+                }
             }
         )
+        timeoutJob?.cancel()
+        timeoutJob = scope.launch {
+            delay(CONNECT_TIMEOUT_MS)
+            if (id == attempt && _connection.value == SpotifyConnection.Connecting) {
+                attempt++
+                _connection.value = SpotifyConnection.Failed(SpotifyError.NO_RESPONSE)
+            }
+        }
+    }
+
+    /** Result of [SpotifyAuth]: connect on success, otherwise report the refusal. */
+    fun onAuthorization(error: String?) {
+        if (error == null) {
+            if (_connection.value is SpotifyConnection.Failed) _connection.value = SpotifyConnection.Disconnected
+            connect()
+        } else {
+            Log.w(TAG, "authorization failed: $error")
+            _connection.value = SpotifyConnection.Failed(SpotifyError.NOT_AUTHORIZED)
+        }
     }
 
     private fun onRemoteConnected(appRemote: SpotifyAppRemote) {
+        timeoutJob?.cancel()
         remote = appRemote
         if (users == 0) return disconnect()
         retryDelayMs = RETRY_MIN_MS
@@ -114,6 +143,7 @@ class SpotifyRemote(private val context: Context) {
 
     private fun onRemoteFailed(error: Throwable) {
         Log.w(TAG, "connection failed", error)
+        timeoutJob?.cancel()
         clearRemote()
         val reason = errorOf(error)
         _connection.value = SpotifyConnection.Failed(reason)
@@ -128,7 +158,9 @@ class SpotifyRemote(private val context: Context) {
     }
 
     private fun disconnect() {
+        attempt++
         retryJob?.cancel()
+        timeoutJob?.cancel()
         remote?.let(SpotifyAppRemote::disconnect)
         clearRemote()
         _connection.value = SpotifyConnection.Disconnected
@@ -221,6 +253,7 @@ class SpotifyRemote(private val context: Context) {
         const val RETRY_MIN_MS = 3_000L
         const val RETRY_MAX_MS = 30_000L
         const val IDLE_DISCONNECT_MS = 5_000L
+        const val CONNECT_TIMEOUT_MS = 15_000L
 
         fun errorOf(e: Throwable): SpotifyError = when (e) {
             is CouldNotFindSpotifyApp -> SpotifyError.NOT_INSTALLED

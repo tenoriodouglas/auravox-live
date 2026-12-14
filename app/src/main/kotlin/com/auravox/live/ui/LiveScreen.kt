@@ -298,6 +298,9 @@ private fun MetersCard(t: Telemetry, settings: LiveSettings, musicDucked: Boolea
 
         val aec = if (!settings.echoCancel) {
             stringResource(R.string.aec_off)
+        } else if (!t.running) {
+            // Telemetry is empty until the engine runs; don't report the backend as missing.
+            stringResource(R.string.aec_idle)
         } else {
             when (t.echoState) {
                 EchoState.UNAVAILABLE -> stringResource(R.string.aec_unavailable)
@@ -307,7 +310,7 @@ private fun MetersCard(t: Telemetry, settings: LiveSettings, musicDucked: Boolea
             }
         }
         val aecColor = when {
-            !settings.echoCancel -> MaterialTheme.colorScheme.onSurfaceVariant
+            !settings.echoCancel || !t.running -> MaterialTheme.colorScheme.onSurfaceVariant
             t.echoState == EchoState.ACTIVE -> LiveColors.Ok
             t.echoState == EchoState.UNAVAILABLE -> MaterialTheme.colorScheme.onSurfaceVariant
             else -> LiveColors.Warn
@@ -413,7 +416,15 @@ private fun ProtectionCard(
             stringResource(R.string.echo_cancel),
             s.echoCancel,
             { v -> update { it.copy(echoCancel = v) } },
-            supporting = stringResource(if (t.echoBackend == EchoBackend.NONE) R.string.aec_unavailable else R.string.echo_cancel_hint)
+            supporting = stringResource(
+                if (t.running &&
+                    t.echoBackend == EchoBackend.NONE
+                ) {
+                    R.string.aec_unavailable
+                } else {
+                    R.string.echo_cancel_hint
+                }
+            )
         )
         calibration()
     }

@@ -66,6 +66,7 @@ o que importa.
 | Calibração da sala (ring-out): +9 dB em 8 s, recua 3 dB a cada microfonia achada | notches "fixos" (até 5) antes do show; sobrevivem a reconexão BT |
 | Gravação do mix final via ring SPSC → AAC/M4A em thread própria | nada de I/O no callback; mesma mixagem que a caixa toca |
 | Spotify via App Remote SDK (o app do Spotify toca), tipos próprios (`SpotifyPlayback`, `SpotifyItem`) na UI | única forma oficial de tocar catálogo do Spotify; UI e testes não dependem do SDK |
+| Consentimento via biblioteca de login do Spotify (`SpotifyAuth`) antes do App Remote; conexão com tempo limite de 15 s | a tela de consentimento do próprio App Remote sai do serviço do Spotify em segundo plano e o Android pode bloqueá-la, deixando a conexão parada |
 | Conexão com o Spotify por contagem (`retain`/`release`): tela visível ou show ativo | não segura o Spotify sem necessidade; reconecta sozinho em falhas transitórias |
 | Ducking do Spotify por foco de áudio + `DuckHold` | o áudio dele não passa pelo engine; o sistema faz o fade |
 | Sem MediaSession própria | tela bloqueada e botões da caixa já controlam o Spotify; uma segunda sessão roubaria os botões |

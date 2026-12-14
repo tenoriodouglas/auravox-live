@@ -20,16 +20,20 @@ import com.auravox.live.session.LiveSessionController
 import com.auravox.live.session.RecordingState
 import com.auravox.live.session.SessionStatus
 import com.auravox.live.spotify.SpotifyConnection
+import com.auravox.live.spotify.SpotifyError
 import com.auravox.live.spotify.SpotifyItem
 import com.auravox.live.spotify.SpotifyLinks
 import com.auravox.live.spotify.SpotifyPlayback
 import com.auravox.live.spotify.SpotifyRemote
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 class LiveViewModel(
@@ -57,6 +61,12 @@ class LiveViewModel(
     val library: StateFlow<LibraryState?> = _library.asStateFlow()
     private var libraryJob: Job? = null
     private var pendingLink: Job? = null
+    private var autoAuthorized = false
+
+    private val authRequests = Channel<Unit>(Channel.CONFLATED)
+
+    /** Requests for the activity to open Spotify's consent screen ([SpotifyAuth]). */
+    val spotifyAuthRequests: Flow<Unit> = authRequests.receiveAsFlow()
 
     private val _feedbackAlert = MutableStateFlow<Float?>(null)
 
@@ -64,6 +74,17 @@ class LiveViewModel(
     val feedbackAlert: StateFlow<Float?> = _feedbackAlert.asStateFlow()
 
     init {
+        // Not authorized yet (or the connection hangs): ask for consent once by ourselves.
+        viewModelScope.launch {
+            spotifyConnection.collect { c ->
+                val needsConsent = c is SpotifyConnection.Failed &&
+                    (c.error == SpotifyError.NOT_AUTHORIZED || c.error == SpotifyError.NO_RESPONSE)
+                if (needsConsent && !autoAuthorized) {
+                    autoAuthorized = true
+                    authorize()
+                }
+            }
+        }
         viewModelScope.launch {
             var lastEvents = 0
             telemetry.collect { t ->
@@ -89,6 +110,12 @@ class LiveViewModel(
     // ---- Spotify ----
 
     override fun connect() = spotify.connect()
+
+    override fun authorize() {
+        authRequests.trySend(Unit)
+    }
+
+    fun onSpotifyAuthorization(error: String?) = spotify.onAuthorization(error)
 
     override fun togglePause() = spotify.togglePause()
 

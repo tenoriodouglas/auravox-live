@@ -21,6 +21,7 @@
     <string name="latency_estimated">Latency ≈ %1$d ms</string>
     <string name="latency_measured"> · measured %1$d ms</string>
     <string name="aec_off">Echo cancellation off</string>
+    <string name="aec_idle">Echo cancellation starts when you go live</string>
     <string name="aec_unavailable">AEC3 not included in this build</string>
     <string name="feedback_off">Anti-feedback off</string>
 
@@ -45,6 +46,8 @@
     <string name="spotify_offline">Spotify needs internet to connect.</string>
     <string name="spotify_outdated">Update the Spotify app.</string>
     <string name="spotify_failed">Could not connect to Spotify.</string>
+    <string name="spotify_no_response">Spotify did not answer. Open Spotify once and tap Authorize.</string>
+    <string name="spotify_authorize">Authorize</string>
     <string name="spotify_connect">Connect</string>
     <string name="spotify_open">Open Spotify</string>
     <string name="spotify_nothing_playing">Nothing playing. Pick something from the library or share a song from Spotify.</string>
