@@ -11,7 +11,8 @@ object LiveEngine {
 
     val isRunning: Boolean get() = NativeBridge.nativeIsRunning()
 
-    fun start(): Boolean = NativeBridge.nativeStart()
+    /** [inputDeviceId] pins the microphone (an AudioDeviceInfo id); 0 lets the platform choose. */
+    fun start(inputDeviceId: Int = 0): Boolean = NativeBridge.nativeStart(inputDeviceId)
 
     fun stop() = NativeBridge.nativeStop()
 
@@ -22,10 +23,26 @@ object LiveEngine {
 
     fun setParam(id: Int, enabled: Boolean) = setParam(id, if (enabled) 1f else 0f)
 
+    /** Room ring-out: raises the gain for a few seconds and pins the notches it needs. */
+    fun calibrate(start: Boolean) = NativeBridge.nativeCalibrate(start)
+
+    /** Releases the notches the calibration pinned. */
+    fun clearCalibration() = NativeBridge.nativeClearCalibration()
+
     @Synchronized
     fun telemetry(): Telemetry {
         NativeBridge.nativeSnapshot(snapshot)
         return Telemetry.fromSlots(snapshot)
+    }
+
+    /** Tap of the final stereo mix; read by the recorder thread only. */
+    object Recorder {
+        fun start(): Boolean = NativeBridge.nativeRecordStart()
+
+        fun stop() = NativeBridge.nativeRecordStop()
+
+        /** Pops up to [maxFrames] interleaved stereo frames; returns frames read. */
+        fun read(stereo: FloatArray, maxFrames: Int): Int = NativeBridge.nativeRecordRead(stereo, maxFrames)
     }
 
     /** PCM sink for the internal player; used by the decoder thread only. */
@@ -39,6 +56,12 @@ object LiveEngine {
         fun push(stereo: FloatArray, frames: Int): Int = NativeBridge.nativeMusicPush(stereo, frames)
 
         fun space(): Int = NativeBridge.nativeMusicSpace()
+
+        /** Frames pushed but not played yet. */
+        fun buffered(): Int = NativeBridge.nativeMusicBuffered()
+
+        /** Source frames played since the last [setSource]. */
+        fun consumed(): Long = NativeBridge.nativeMusicConsumed()
 
         fun setPlaying(playing: Boolean) = NativeBridge.nativeMusicSetPlaying(playing)
 

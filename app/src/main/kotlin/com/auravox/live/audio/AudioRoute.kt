@@ -1,5 +1,6 @@
 package com.auravox.live.audio
 
+import android.annotation.SuppressLint
 import android.media.AudioDeviceInfo
 
 /** Where the mix is heard. */
@@ -12,7 +13,11 @@ data class AudioRoute(val kind: Kind, val name: String) {
     companion object {
         val SPEAKER = AudioRoute(Kind.SPEAKER, "")
 
-        /** Media follows the most recently preferred external sink; mirror Android's priority. */
+        /**
+         * Media follows the most recently preferred external sink; mirror Android's priority.
+         * The BLE types are plain ints compared against reported devices; older releases never report them.
+         */
+        @SuppressLint("InlinedApi")
         fun pick(devices: List<Pair<Int, String>>): AudioRoute {
             fun first(vararg types: Int) = devices.firstOrNull { it.first in types }
             first(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_BLE_HEADSET)

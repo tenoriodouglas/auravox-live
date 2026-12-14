@@ -18,14 +18,10 @@
     <string name="meter_output">Saída</string>
     <string name="latency_estimated">Latência ≈ %1$d ms</string>
     <string name="latency_measured"> · medida %1$d ms</string>
-    <string name="aec_on">Cancelamento de eco (AEC3) convergindo</string>
-    <string name="aec_on_erle">Cancelamento de eco (AEC3): %1$d dB removidos</string>
     <string name="aec_off">Cancelamento de eco desligado</string>
     <string name="aec_unavailable">AEC3 não incluído nesta build</string>
-    <string name="notches_active">Anti-microfonia: %1$d filtro(s) ativo(s)</string>
     <string name="feedback_off">Anti-microfonia desligado</string>
     <string name="ducking_active">Voz detectada · música %1$s</string>
-    <string name="xruns">%1$d falhas de áudio</string>
 
     <string name="section_player">Música</string>
     <string name="nothing_playing">Nenhuma música tocando</string>
@@ -72,4 +68,92 @@
     <string name="update_failed">O download falhou.</string>
     <string name="update_retry">Tentar de novo</string>
     <string name="update_later">Depois</string>
+
+    <string name="aec_measuring">Cancelamento de eco: medindo o atraso da caixa…</string>
+    <string name="aec_converging">Cancelamento de eco ajustando · atraso %1$d ms</string>
+    <string name="aec_active">Cancelamento de eco ativo: %1$d dB removidos · atraso %2$d ms</string>
+    <plurals name="notches_active">
+        <item quantity="one">Anti-microfonia: %1$d filtro ativo</item>
+        <item quantity="many">Anti-microfonia: %1$d filtros ativos</item>
+        <item quantity="other">Anti-microfonia: %1$d filtros ativos</item>
+    </plurals>
+    <plurals name="xruns">
+        <item quantity="one">%1$d falha de áudio</item>
+        <item quantity="many">%1$d falhas de áudio</item>
+        <item quantity="other">%1$d falhas de áudio</item>
+    </plurals>
+
+    <string name="record_start">Gravar a apresentação</string>
+    <string name="record_stop">Parar gravação</string>
+    <string name="recording_now">● Gravando %1$s</string>
+    <string name="recording_saved">Gravação salva em Música/Auravox Live</string>
+    <string name="recording_failed">Não foi possível salvar a gravação.</string>
+
+    <string name="crossfade">Transição entre músicas</string>
+    <string name="crossfade_off">Desligada (sem pausa)</string>
+    <string name="repeat_off">Repetir desligado</string>
+    <string name="repeat_all">Repetir playlist</string>
+    <string name="repeat_one">Repetir música</string>
+    <string name="comp_threshold">Limiar do compressor</string>
+    <string name="comp_ratio">Razão do compressor</string>
+
+    <string name="section_presets">Presets</string>
+    <string name="preset_natural">Natural</string>
+    <string name="preset_speech">Fala</string>
+    <string name="preset_karaoke">Karaokê</string>
+    <string name="preset_live_singing">Canto ao vivo</string>
+    <string name="my_profiles">Meus perfis</string>
+    <string name="save_profile">Salvar som atual</string>
+    <string name="manage_profiles">Gerenciar</string>
+    <string name="done">Concluir</string>
+    <string name="delete_profile">Excluir perfil</string>
+    <string name="profile_name">Nome do perfil</string>
+    <string name="save">Salvar</string>
+    <string name="cancel">Cancelar</string>
+
+    <string name="section_voice">Voz</string>
+    <string name="voice_body">Voz encorpada</string>
+    <string name="voice_body_hint">Calor, presença e harmônicos, com de-esser automático</string>
+    <string name="doubler">Dobra de voz</string>
+    <string name="autotune">Afinação automática (autotune)</string>
+    <string name="autotune_hint">Puxa a voz para a nota mais próxima do tom escolhido</string>
+    <string name="tune_amount">Intensidade da correção</string>
+    <string name="tune_speed">Velocidade da correção</string>
+    <string name="tune_speed_robotic">%1$d ms (robótico)</string>
+    <string name="tune_speed_natural">%1$d ms (natural)</string>
+    <string name="tune_key">Tom</string>
+    <string name="tune_scale">Escala</string>
+    <string name="tuner_reading">Cantando %1$s %2$+d¢ · correção %3$+.0f¢</string>
+    <string name="tuner_idle">Cante para ver a nota</string>
+    <string-array name="scale_names">
+        <item>Cromática</item>
+        <item>Maior</item>
+        <item>Menor</item>
+        <item>Menor harmônica</item>
+        <item>Pentatônica</item>
+        <item>Blues</item>
+        <item>Dórico</item>
+        <item>Mixolídio</item>
+    </string-array>
+
+    <string name="calibration">Calibração da sala</string>
+    <string name="calibration_hint">Deixe o ambiente em silêncio: o ganho sobe por 10 s e as frequências que microfonariam são filtradas antes do show.</string>
+    <string name="calibrate">Calibrar sala</string>
+    <string name="calibration_running">Calibrando… fique em silêncio</string>
+    <string name="calibration_clear">Limpar calibração</string>
+    <plurals name="calibration_pinned">
+        <item quantity="one">%1$d frequência travada pela calibração</item>
+        <item quantity="many">%1$d frequências travadas pela calibração</item>
+        <item quantity="other">%1$d frequências travadas pela calibração</item>
+    </plurals>
+
+    <string name="section_mic">Microfone</string>
+    <string name="mic_choice">Usar</string>
+    <string name="mic_auto">Automático</string>
+    <string name="mic_built_in">Microfone do celular</string>
+    <string name="mic_external">Microfone externo</string>
+    <string name="mic_usb">USB: %1$s</string>
+    <string name="mic_wired">Com fio: %1$s</string>
+    <string name="mic_in_use">Em uso: %1$s</string>
+    <string name="mic_hint">Microfones Bluetooth nunca são usados: eles mudariam a caixa para qualidade de ligação.</string>
 </resources>

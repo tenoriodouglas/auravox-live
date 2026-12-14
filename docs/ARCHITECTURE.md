@@ -8,10 +8,12 @@ app (Kotlin/Compose, MVVM)                         engine (biblioteca Android)
 │ LiveScreen ← LiveViewModel           │          │ LiveEngine.kt / NativeBridge (JNI fino)│
 │      ↓                               │  params  │        ↓                               │
 │ LiveSessionController ───────────────┼─────────►│ C++: LiveEngine (Oboe full-duplex)     │
-│  ├ SettingsRepository / Playlist     │ telemetria│      └ LiveProcessor (DSP, 10 ms)     │
+│  ├ Settings / Playlist / Profiles    │ telemetria│      └ LiveProcessor (DSP, 10 ms)     │
 │  ├ MusicPlayer (MediaCodec) ─────────┼─ PCM ───►│        MusicSource (ring SPSC)         │
-│  ├ AudioRouteMonitor (BT/USB/fio)    │          └────────────────────────────────────────┘
-│  └ LiveAudioService (foreground)     │
+│  ├ MixRecorder (AAC) ◄───────────────┼─ PCM ────│        RecordTap (ring SPSC)           │
+│  ├ AudioRouteMonitor (saídas + mics) │          └────────────────────────────────────────┘
+│  └ LiveAudioService (foreground,     │
+│     sessão Media3)                   │
 │ update/ (auto-atualização, só debug) │
 └──────────────────────────────────────┘
 ```
@@ -19,11 +21,10 @@ app (Kotlin/Compose, MVVM)                         engine (biblioteca Android)
 ## Cadeia de áudio (por quadro de 10 ms)
 
 ```
-mic ─► AEC3 ─► gate ─► anti-microfonia ─► EQ 3 bandas ─► compressor ─► reverb ─► ganho voz ─┐
-                ▲                                                                           ├► mixer ─► limiter ─► saída BT
-música ─► resampler ─► ganho música ─► ducking (VAD da voz) ────────────────────────────────┘
-                │                                                                          │
-                └──── referência do AEC = saída final (voz + música), alinhada ◄────────────┘
+mic ─► AEC3 ─► gate ─► anti-microfonia ─► autotune ─► voz encorpada ─► EQ ─► compressor ─► ganho voz ─┐
+         ▲                                                                       (+ dobra, reverb)    ├► mixer ─► limiter ─► saída BT
+música ─►│ resampler ─► ganho música ─► ducking (VAD da voz) ───────────────────────────────────────────┘    │  └► gravação
+         └──── referência do AEC = saída final (voz + música), alinhada ◄────────────────────────────────────┘
 ```
 
 **Desvio da ordem pedida:** o AEC roda antes do gate. Um gate antes do AEC torna o caminho do eco não linear (corta o
@@ -46,14 +47,22 @@ o que importa.
 | Ring de música alocado uma vez (2^19 quadros) | decodificador nunca disputa realocação com o callback |
 | `ErrorDisconnected` → reinício em thread separada; `AudioRouteMonitor` reinicia ao trocar rota | conexão/desconexão de BT sem travar o app |
 | Serviço foreground `microphone|mediaPlayback` | áudio continua com a tela bloqueada |
+| Microfone fixado por id (interno, USB ou com fio; nunca Bluetooth) | mic BT força o perfil de chamada (HFP, 8–16 kHz) e derruba a música |
+| Autotune YIN + PSOLA (portado do Auravox), nota com histerese, vibrato preservado | corrige o centro da nota sem soar robótico; ~12 ms de latência, dry atrasado igual para não haver comb |
+| Voz encorpada: shelf 180 Hz, presença 3,2 kHz, harmônicos por saturação e de-esser | corpo e brilho sem realçar o "s" |
+| Calibração da sala (ring-out): +9 dB em 8 s, recua 3 dB a cada microfonia achada | notches "fixos" (até 5) antes do show; sobrevivem a reconexão BT |
+| Gravação do mix final via ring SPSC → AAC/M4A em thread própria | nada de I/O no callback; mesma mixagem que a caixa toca |
+| Playlist como fluxo único: crossfade de potência igual ou gapless; taxa diferente → troca de fonte | transição sem buraco; o resampler do engine segue uma taxa por vez |
+| Media3 `SimpleBasePlayer` só espelha estado | tela bloqueada, notificação e botões da caixa sem um segundo caminho de áudio |
 
 ## Garantias testadas
 
 - Testes nativos (`engine/src/test/cpp`, host, com e sem ASan/UBSan): notch, banco de notches, gate, compressor,
   limiter, EQ, VAD/ducking, FFT, resampler, detector de microfonia (tom crescente, vogais, ruído, malha fechada),
-  estimador de atraso, AEC3 com 250 ms de atraso (ERLE) e **zero alocações** no caminho de áudio.
-- Testes JVM: configurações, rota de áudio, manifesto de atualização e contrato JNI (ids de parâmetros/telemetria
-  iguais em C++ e Kotlin).
+  estimador de atraso, AEC3 com 250 ms de atraso (ERLE), autotune (afinação, escala, bypass limpo), voz encorpada,
+  de-esser, dobra, calibração em malha fechada (com e sem), gravação e **zero alocações** com tudo ligado.
+- Testes JVM: configurações, presets/perfis, fila e repetição, crossfade/gapless, escolha de microfone, rota de áudio,
+  manifesto de atualização e contrato JNI (ids de parâmetros/telemetria iguais em C++ e Kotlin).
 
 ## Atualização do app
 

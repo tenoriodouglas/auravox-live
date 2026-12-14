@@ -18,6 +18,7 @@ add_executable(live_dsp_tests
         DspTests.cpp
         FeedbackTests.cpp
         PipelineTests.cpp
+        VoiceTests.cpp
         ${ENGINE_SRC}/engine/LiveProcessor.cpp
         ${ENGINE_SRC}/aec/Aec3EchoCanceller.cpp)
 target_include_directories(live_dsp_tests PRIVATE ${ENGINE_SRC} ${CMAKE_CURRENT_SOURCE_DIR})

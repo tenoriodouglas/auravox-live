@@ -20,14 +20,10 @@
     <string name="meter_output">Output</string>
     <string name="latency_estimated">Latency ≈ %1$d ms</string>
     <string name="latency_measured"> · measured %1$d ms</string>
-    <string name="aec_on">Echo cancellation (AEC3) converging</string>
-    <string name="aec_on_erle">Echo cancellation (AEC3): %1$d dB removed</string>
     <string name="aec_off">Echo cancellation off</string>
     <string name="aec_unavailable">AEC3 not included in this build</string>
-    <string name="notches_active">Anti-feedback: %1$d filter(s) active</string>
     <string name="feedback_off">Anti-feedback off</string>
     <string name="ducking_active">Voice detected · music %1$s</string>
-    <string name="xruns">%1$d audio glitches</string>
 
     <string name="section_player">Music</string>
     <string name="nothing_playing">No song playing</string>
@@ -74,4 +70,104 @@
     <string name="update_failed">The download failed.</string>
     <string name="update_retry">Retry</string>
     <string name="update_later">Later</string>
+
+    <string name="aec_measuring">Echo cancellation: measuring the speaker delay…</string>
+    <string name="aec_converging">Echo cancellation converging · delay %1$d ms</string>
+    <string name="aec_active">Echo cancellation active: %1$d dB removed · delay %2$d ms</string>
+    <plurals name="notches_active">
+        <item quantity="one">Anti-feedback: %1$d filter active</item>
+        <item quantity="other">Anti-feedback: %1$d filters active</item>
+    </plurals>
+    <plurals name="xruns">
+        <item quantity="one">%1$d audio glitch</item>
+        <item quantity="other">%1$d audio glitches</item>
+    </plurals>
+
+    <string name="record_start">Record the show</string>
+    <string name="record_stop">Stop recording</string>
+    <string name="recording_now">● Recording %1$s</string>
+    <string name="recording_saved">Recording saved to Music/Auravox Live</string>
+    <string name="recording_failed">The recording could not be saved.</string>
+
+    <string name="crossfade">Crossfade between songs</string>
+    <string name="crossfade_off">Off (gapless)</string>
+    <string name="repeat_off">Repeat off</string>
+    <string name="repeat_all">Repeat playlist</string>
+    <string name="repeat_one">Repeat song</string>
+    <string name="comp_threshold">Compressor threshold</string>
+    <string name="comp_ratio">Compressor ratio</string>
+
+    <string name="section_presets">Presets</string>
+    <string name="preset_natural">Natural</string>
+    <string name="preset_speech">Speech</string>
+    <string name="preset_karaoke">Karaoke</string>
+    <string name="preset_live_singing">Live singing</string>
+    <string name="my_profiles">My profiles</string>
+    <string name="save_profile">Save current sound</string>
+    <string name="manage_profiles">Manage</string>
+    <string name="done">Done</string>
+    <string name="delete_profile">Delete profile</string>
+    <string name="profile_name">Profile name</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="section_voice">Voice</string>
+    <string name="voice_body">Full voice</string>
+    <string name="voice_body_hint">Warmth, presence and harmonics, with automatic de-essing</string>
+    <string name="doubler">Voice doubling</string>
+    <string name="autotune">Pitch correction (autotune)</string>
+    <string name="autotune_hint">Pulls the voice to the nearest note of the chosen key</string>
+    <string name="tune_amount">Correction strength</string>
+    <string name="tune_speed">Correction speed</string>
+    <string name="tune_speed_robotic">%1$d ms (robotic)</string>
+    <string name="tune_speed_natural">%1$d ms (natural)</string>
+    <string name="tune_key">Key</string>
+    <string name="tune_scale">Scale</string>
+    <string name="tuner_reading">Singing %1$s %2$+d¢ · correction %3$+.0f¢</string>
+    <string name="tuner_idle">Sing to see the note</string>
+    <string-array name="scale_names">
+        <item>Chromatic</item>
+        <item>Major</item>
+        <item>Minor</item>
+        <item>Harmonic minor</item>
+        <item>Pentatonic</item>
+        <item>Blues</item>
+        <item>Dorian</item>
+        <item>Mixolydian</item>
+    </string-array>
+
+    <string name="calibration">Room calibration</string>
+    <string name="calibration_hint">Keep the room quiet: the gain rises for 10 s and the frequencies that would howl get filtered before the show.</string>
+    <string name="calibrate">Calibrate room</string>
+    <string name="calibration_running">Calibrating… stay quiet</string>
+    <string name="calibration_clear">Clear calibration</string>
+    <plurals name="calibration_pinned">
+        <item quantity="one">%1$d frequency locked by calibration</item>
+        <item quantity="other">%1$d frequencies locked by calibration</item>
+    </plurals>
+
+    <string name="section_mic">Microphone</string>
+    <string name="mic_choice">Use</string>
+    <string name="mic_auto">Automatic</string>
+    <string name="mic_built_in">Phone microphone</string>
+    <string name="mic_external">External microphone</string>
+    <string name="mic_usb">USB: %1$s</string>
+    <string name="mic_wired">Wired: %1$s</string>
+    <string name="mic_in_use">In use: %1$s</string>
+    <string name="mic_hint">Bluetooth microphones are never used: they would switch the speaker to call quality.</string>
+
+    <string-array name="note_names" translatable="false">
+        <item>C</item>
+        <item>C♯</item>
+        <item>D</item>
+        <item>E♭</item>
+        <item>E</item>
+        <item>F</item>
+        <item>F♯</item>
+        <item>G</item>
+        <item>A♭</item>
+        <item>A</item>
+        <item>B♭</item>
+        <item>B</item>
+    </string-array>
 </resources>

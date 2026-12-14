@@ -32,7 +32,17 @@ enum TelemetrySlot {
     kTelRunning = 25,
     kTelExclusiveOutput = 26,
     kTelLowLatencyInput = 27,
-    kTelCount = 28
+    kTelPitchHz = 28,
+    kTelPitchNote = 29,
+    kTelPitchCents = 30,
+    kTelTuneCorrection = 31,
+    kTelCalibration = 32,
+    kTelPinnedNotches = 33,
+    kTelRecording = 34,
+    kTelRecordOverruns = 35,
+    kTelInputDeviceId = 36,
+    kTelDeEssDb = 37,
+    kTelCount = 38
 };
 
 }  // namespace av

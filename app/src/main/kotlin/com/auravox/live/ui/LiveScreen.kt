@@ -1,5 +1,6 @@
 package com.auravox.live.ui
 
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -21,14 +22,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speaker
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -38,6 +43,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -46,12 +52,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,16 +72,21 @@ import com.auravox.live.R
 import com.auravox.live.audio.AudioRoute
 import com.auravox.live.data.LiveSettings
 import com.auravox.live.data.LiveSettings.Ranges
+import com.auravox.live.data.RepeatMode
 import com.auravox.live.data.Track
 import com.auravox.live.engine.EchoBackend
+import com.auravox.live.engine.EchoState
 import com.auravox.live.engine.Telemetry
 import com.auravox.live.session.NowPlaying
+import com.auravox.live.session.RecordingState
 import com.auravox.live.session.SessionStatus
 import com.auravox.live.ui.components.LabeledSlider
 import com.auravox.live.ui.components.LabeledSwitch
 import com.auravox.live.ui.components.LevelMeter
+import com.auravox.live.ui.components.SectionCard
 import com.auravox.live.ui.components.formatDb
 import com.auravox.live.ui.theme.LiveColors
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,6 +98,10 @@ fun LiveScreen(viewModel: LiveViewModel, requestPermissions: (() -> Unit) -> Uni
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val alertHz by viewModel.feedbackAlert.collectAsStateWithLifecycle()
+    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+    val microphones by viewModel.microphones.collectAsStateWithLifecycle()
+    val recording by viewModel.recording.collectAsStateWithLifecycle()
+    val live = status == SessionStatus.Live
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -106,17 +125,24 @@ fun LiveScreen(viewModel: LiveViewModel, requestPermissions: (() -> Unit) -> Uni
                 LiveControls(
                     status = status,
                     muted = settings.micMuted,
+                    recording = recording,
                     onToggleLive = { requestPermissions { viewModel.toggleLive() } },
-                    onToggleMute = { viewModel.update { it.copy(micMuted = !it.micMuted) } }
+                    onToggleMute = { viewModel.update { it.copy(micMuted = !it.micMuted) } },
+                    onToggleRecording = viewModel::toggleRecording
                 )
             }
             item { FeedbackAlert(alertHz) }
             if (route.feedbackRisk && status == SessionStatus.Live) item { SpeakerWarning() }
             item { MetersCard(telemetry, settings) }
             item {
+                PresetsCard(profiles, viewModel::applyPreset, viewModel::applyProfile, viewModel::saveProfile, viewModel::deleteProfile)
+            }
+            item { VoiceCard(settings, telemetry, viewModel::update) }
+            item {
                 PlayerCard(
                     nowPlaying = nowPlaying,
-                    telemetry = telemetry,
+                    settings = settings,
+                    update = viewModel::update,
                     onAdd = { picker.launch(arrayOf("audio/*")) },
                     onTogglePause = { requestPermissions { viewModel.togglePause() } },
                     onNext = viewModel::next,
@@ -132,8 +158,13 @@ fun LiveScreen(viewModel: LiveViewModel, requestPermissions: (() -> Unit) -> Uni
                 )
             }
             item { MixCard(settings, viewModel::update) }
-            item { ProtectionCard(settings, telemetry, viewModel::update) }
+            item {
+                ProtectionCard(settings, telemetry, viewModel::update) {
+                    CalibrationSection(settings.antiFeedback, live, telemetry, viewModel::calibrate, viewModel::clearCalibration)
+                }
+            }
             item { ToneCard(settings, viewModel::update) }
+            item { MicCard(settings, microphones, if (live) telemetry.inputDeviceId else 0, viewModel::update) }
         }
     }
 }
@@ -164,8 +195,16 @@ private fun RouteChip(route: AudioRoute) {
 }
 
 @Composable
-private fun LiveControls(status: SessionStatus, muted: Boolean, onToggleLive: () -> Unit, onToggleMute: () -> Unit) {
+private fun LiveControls(
+    status: SessionStatus,
+    muted: Boolean,
+    recording: RecordingState,
+    onToggleLive: () -> Unit,
+    onToggleMute: () -> Unit,
+    onToggleRecording: () -> Unit
+) {
     val live = status == SessionStatus.Live
+    val isRecording = recording is RecordingState.Recording
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Button(
@@ -191,7 +230,25 @@ private fun LiveControls(status: SessionStatus, muted: Boolean, onToggleLive: ()
                     contentDescription = stringResource(if (muted) R.string.unmute else R.string.mute)
                 )
             }
+            FilledIconButton(
+                onClick = onToggleRecording,
+                enabled = live || isRecording,
+                colors = if (isRecording) {
+                    IconButtonDefaults.filledIconButtonColors(
+                        containerColor = LiveColors.Live
+                    )
+                } else {
+                    IconButtonDefaults.filledIconButtonColors()
+                },
+                modifier = Modifier.size(56.dp)
+            ) {
+                Icon(
+                    if (isRecording) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
+                    contentDescription = stringResource(if (isRecording) R.string.record_stop else R.string.record_start)
+                )
+            }
         }
+        RecordingStatus(recording)
         if (status is SessionStatus.Failed) {
             Text(
                 stringResource(
@@ -201,6 +258,36 @@ private fun LiveControls(status: SessionStatus, muted: Boolean, onToggleLive: ()
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun RecordingStatus(recording: RecordingState) {
+    val text = when (recording) {
+        is RecordingState.Recording -> {
+            var elapsed by remember { mutableLongStateOf(0L) }
+            LaunchedEffect(recording.startedAtMs) {
+                while (true) {
+                    elapsed = SystemClock.elapsedRealtime() - recording.startedAtMs
+                    delay(500)
+                }
+            }
+            stringResource(R.string.recording_now, formatTime(elapsed))
+        }
+
+        is RecordingState.Saved -> stringResource(R.string.recording_saved)
+
+        RecordingState.Failed -> stringResource(R.string.recording_failed)
+
+        RecordingState.Idle -> null
+    }
+    text?.let {
+        Text(
+            it,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (recording is RecordingState.Failed) MaterialTheme.colorScheme.error else LiveColors.Live,
+            modifier = Modifier.padding(top = 8.dp)
+        )
     }
 }
 
@@ -225,16 +312,6 @@ private fun SpeakerWarning() {
 }
 
 @Composable
-private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            content()
-        }
-    }
-}
-
-@Composable
 private fun MetersCard(t: Telemetry, settings: LiveSettings) {
     SectionCard(stringResource(R.string.section_meters)) {
         Text(stringResource(R.string.meter_mic), style = MaterialTheme.typography.labelMedium)
@@ -251,18 +328,25 @@ private fun MetersCard(t: Telemetry, settings: LiveSettings) {
             style = MaterialTheme.typography.bodyMedium
         )
 
-        val aec = when {
-            !settings.echoCancel -> stringResource(R.string.aec_off)
-            t.echoBackend == EchoBackend.NONE -> stringResource(R.string.aec_unavailable)
-            t.echoErleDb >= 0f -> stringResource(R.string.aec_on_erle, t.echoErleDb.toInt())
-            else -> stringResource(R.string.aec_on)
+        val aec = if (!settings.echoCancel) {
+            stringResource(R.string.aec_off)
+        } else {
+            when (t.echoState) {
+                EchoState.UNAVAILABLE -> stringResource(R.string.aec_unavailable)
+                EchoState.MEASURING -> stringResource(R.string.aec_measuring)
+                EchoState.CONVERGING -> stringResource(R.string.aec_converging, t.echoDelayMs.toInt())
+                EchoState.ACTIVE -> stringResource(R.string.aec_active, t.echoErleDb.toInt(), t.echoDelayMs.toInt())
+            }
         }
-        Text(aec, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val aecColor = when {
+            !settings.echoCancel -> MaterialTheme.colorScheme.onSurfaceVariant
+            t.echoState == EchoState.ACTIVE -> LiveColors.Ok
+            t.echoState == EchoState.UNAVAILABLE -> MaterialTheme.colorScheme.onSurfaceVariant
+            else -> LiveColors.Warn
+        }
+        Text(aec, style = MaterialTheme.typography.bodySmall, color = aecColor)
         val notches = if (settings.antiFeedback) {
-            stringResource(
-                R.string.notches_active,
-                t.feedbackNotches
-            )
+            pluralStringResource(R.plurals.notches_active, t.feedbackNotches, t.feedbackNotches)
         } else {
             stringResource(R.string.feedback_off)
         }
@@ -284,14 +368,21 @@ private fun MetersCard(t: Telemetry, settings: LiveSettings) {
                 color = LiveColors.Ok
             )
         }
-        if (t.xruns > 0) Text(stringResource(R.string.xruns, t.xruns), style = MaterialTheme.typography.bodySmall, color = LiveColors.Warn)
+        if (t.xruns > 0) {
+            Text(
+                pluralStringResource(R.plurals.xruns, t.xruns, t.xruns),
+                style = MaterialTheme.typography.bodySmall,
+                color = LiveColors.Warn
+            )
+        }
     }
 }
 
 @Composable
 private fun PlayerCard(
     nowPlaying: NowPlaying,
-    telemetry: Telemetry,
+    settings: LiveSettings,
+    update: ((LiveSettings) -> LiveSettings) -> Unit,
     onAdd: () -> Unit,
     onTogglePause: () -> Unit,
     onNext: () -> Unit,
@@ -304,13 +395,13 @@ private fun PlayerCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        if (nowPlaying.track != null && telemetry.musicDurationMs > 0) {
+        if (nowPlaying.track != null && nowPlaying.durationMs > 0) {
             LinearProgressIndicator(
-                progress = { (telemetry.musicPositionMs.toFloat() / telemetry.musicDurationMs).coerceIn(0f, 1f) },
+                progress = { (nowPlaying.positionMs.toFloat() / nowPlaying.durationMs).coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                "${formatTime(telemetry.musicPositionMs)} / ${formatTime(telemetry.musicDurationMs)}",
+                "${formatTime(nowPlaying.positionMs)} / ${formatTime(nowPlaying.durationMs)}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -324,6 +415,7 @@ private fun PlayerCard(
                 )
             }
             IconButton(onClick = onNext) { Icon(Icons.Filled.SkipNext, stringResource(R.string.next)) }
+            RepeatButton(settings.repeat) { mode -> update { it.copy(repeat = mode) } }
             Spacer(Modifier.weight(1f))
             OutlinedButton(onClick = onAdd) {
                 Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null)
@@ -331,6 +423,32 @@ private fun PlayerCard(
                 Text(stringResource(R.string.add_songs))
             }
         }
+        LabeledSlider(
+            stringResource(R.string.crossfade),
+            settings.crossfadeSeconds,
+            Ranges.CROSSFADE,
+            if (settings.crossfadeSeconds < 0.5f) stringResource(R.string.crossfade_off) else "%.0f s".format(settings.crossfadeSeconds),
+            { v -> update { it.copy(crossfadeSeconds = if (v < 0.5f) 0f else v) } }
+        )
+    }
+}
+
+@Composable
+private fun RepeatButton(mode: RepeatMode, onChange: (RepeatMode) -> Unit) {
+    val next = RepeatMode.entries[(mode.ordinal + 1) % RepeatMode.entries.size]
+    val label = stringResource(
+        when (mode) {
+            RepeatMode.OFF -> R.string.repeat_off
+            RepeatMode.ALL -> R.string.repeat_all
+            RepeatMode.ONE -> R.string.repeat_one
+        }
+    )
+    IconButton(onClick = { onChange(next) }) {
+        Icon(
+            if (mode == RepeatMode.ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
+            contentDescription = label,
+            tint = if (mode == RepeatMode.OFF) LiveColors.Muted else MaterialTheme.colorScheme.primary
+        )
     }
 }
 
@@ -382,12 +500,31 @@ private fun MixCard(s: LiveSettings, update: ((LiveSettings) -> LiveSettings) ->
             LabeledSlider(stringResource(R.string.gate_threshold), s.gateThresholdDb, Ranges.GATE, formatDb(s.gateThresholdDb), { v ->
                 update { it.copy(gateThresholdDb = v) }
             })
+            LabeledSlider(
+                stringResource(
+                    R.string.comp_threshold
+                ),
+                s.compThresholdDb,
+                Ranges.COMP_THRESHOLD,
+                formatDb(s.compThresholdDb),
+                { v ->
+                    update { it.copy(compThresholdDb = v) }
+                }
+            )
+            LabeledSlider(stringResource(R.string.comp_ratio), s.compRatio, Ranges.COMP_RATIO, "%.1f:1".format(s.compRatio), { v ->
+                update { it.copy(compRatio = v) }
+            })
         }
     }
 }
 
 @Composable
-private fun ProtectionCard(s: LiveSettings, t: Telemetry, update: ((LiveSettings) -> LiveSettings) -> Unit) {
+private fun ProtectionCard(
+    s: LiveSettings,
+    t: Telemetry,
+    update: ((LiveSettings) -> LiveSettings) -> Unit,
+    calibration: @Composable () -> Unit
+) {
     SectionCard(stringResource(R.string.section_protection)) {
         LabeledSwitch(stringResource(R.string.anti_feedback), s.antiFeedback, { v ->
             update { it.copy(antiFeedback = v) }
@@ -406,6 +543,7 @@ private fun ProtectionCard(s: LiveSettings, t: Telemetry, update: ((LiveSettings
             { v -> update { it.copy(echoCancel = v) } },
             supporting = stringResource(if (t.echoBackend == EchoBackend.NONE) R.string.aec_unavailable else R.string.echo_cancel_hint)
         )
+        calibration()
     }
 }
 

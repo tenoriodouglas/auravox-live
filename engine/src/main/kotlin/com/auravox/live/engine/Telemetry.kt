@@ -30,10 +30,38 @@ data class Telemetry(
     val musicUnderruns: Int = 0,
     val running: Boolean = false,
     val exclusiveOutput: Boolean = false,
-    val lowLatencyInput: Boolean = false
+    val lowLatencyInput: Boolean = false,
+    /** Sung pitch, 0 when unvoiced. */
+    val pitchHz: Float = 0f,
+    /** Pitch class of the sung note (0 = C), -1 when unvoiced. */
+    val pitchNote: Int = -1,
+    val pitchCents: Float = 0f,
+    /** Semitones the autotune is moving the voice by. */
+    val tuneCorrection: Float = 0f,
+    /** Room calibration progress 0..1, negative when idle. */
+    val calibration: Float = -1f,
+    val pinnedNotches: Int = 0,
+    val recording: Boolean = false,
+    val recordOverruns: Int = 0,
+    val inputDeviceId: Int = 0,
+    val deEssDb: Float = 0f
 ) {
+    val calibrating: Boolean get() = calibration >= 0f
+
+    /** What the echo canceller is doing, for the UI. */
+    val echoState: EchoState
+        get() = when {
+            echoBackend == EchoBackend.NONE -> EchoState.UNAVAILABLE
+            echoDelayMs < 0f -> EchoState.MEASURING
+            echoErleDb < CONVERGED_ERLE_DB -> EchoState.CONVERGING
+            else -> EchoState.ACTIVE
+        }
+
     companion object {
         const val SILENCE_DB = -140f
+
+        /** Echo return loss enhancement above which AEC3 is clearly doing its job. */
+        const val CONVERGED_ERLE_DB = 6f
 
         const val MIC_PEAK_DB = 0
         const val MIC_RMS_DB = 1
@@ -63,7 +91,17 @@ data class Telemetry(
         const val RUNNING = 25
         const val EXCLUSIVE_OUTPUT = 26
         const val LOW_LATENCY_INPUT = 27
-        const val COUNT = 28
+        const val PITCH_HZ = 28
+        const val PITCH_NOTE = 29
+        const val PITCH_CENTS = 30
+        const val TUNE_CORRECTION = 31
+        const val CALIBRATION = 32
+        const val PINNED_NOTCHES = 33
+        const val RECORDING = 34
+        const val RECORD_OVERRUNS = 35
+        const val INPUT_DEVICE_ID = 36
+        const val DE_ESS_DB = 37
+        const val COUNT = 38
 
         fun fromSlots(v: FloatArray): Telemetry {
             require(v.size >= COUNT) { "snapshot needs $COUNT slots" }
@@ -95,11 +133,23 @@ data class Telemetry(
                 musicUnderruns = v[MUSIC_UNDERRUNS].toInt(),
                 running = v[RUNNING] > 0.5f,
                 exclusiveOutput = v[EXCLUSIVE_OUTPUT] > 0.5f,
-                lowLatencyInput = v[LOW_LATENCY_INPUT] > 0.5f
+                lowLatencyInput = v[LOW_LATENCY_INPUT] > 0.5f,
+                pitchHz = v[PITCH_HZ],
+                pitchNote = v[PITCH_NOTE].toInt(),
+                pitchCents = v[PITCH_CENTS],
+                tuneCorrection = v[TUNE_CORRECTION],
+                calibration = v[CALIBRATION],
+                pinnedNotches = v[PINNED_NOTCHES].toInt(),
+                recording = v[RECORDING] > 0.5f,
+                recordOverruns = v[RECORD_OVERRUNS].toInt(),
+                inputDeviceId = v[INPUT_DEVICE_ID].toInt(),
+                deEssDb = v[DE_ESS_DB]
             )
         }
     }
 }
+
+enum class EchoState { UNAVAILABLE, MEASURING, CONVERGING, ACTIVE }
 
 enum class EchoBackend {
     NONE,

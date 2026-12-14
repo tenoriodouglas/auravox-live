@@ -21,17 +21,22 @@ bool LiveProcessor::prepare(int sampleRate, int maxBlock, std::unique_ptr<EchoCa
 
     gate_.prepare(sr);
     feedback_.prepare(sr);
+    autotune_.prepare(sr);
+    enhancer_.prepare(sr);
+    doubler_.prepare(sr);
     eq_.prepare(sr);
     comp_.prepare(sr);
     vad_.prepare(sr);
     ducker_.prepare(sr);
     reverb_.prepare(sr);
     limiter_.prepare(sr);
+    recorder_.prepare();
 
     voiceGain_.prepare(1.0f, 20.0f, sr);
     musicGain_.prepare(dbToLin(defaultParam(kMusicGainDb)), 20.0f, sr);
     masterGain_.prepare(1.0f, 20.0f, sr);
     micMute_.prepare(1.0f, 10.0f, sr);
+    calMusicGain_.prepare(1.0f, 200.0f, sr);
 
     micRaw_.assign((size_t) frame_, 0.0f);
     voice_.assign((size_t) frame_, 0.0f);
@@ -41,6 +46,7 @@ bool LiveProcessor::prepare(int sampleRate, int maxBlock, std::unique_ptr<EchoCa
     peakDecay_ = std::exp(-(float) frame_ / (0.3f * sr));  // 300 ms peak-hold fall
 
     params_.touchAll();
+    feedback_.reset();
     reset();
     return true;
 }
@@ -51,7 +57,10 @@ void LiveProcessor::reset() {
     renderAlign_.reset();
     renderAlign_.setDelay(0);
     gate_.reset();
-    feedback_.reset();
+    feedback_.softReset();  // keeps the room calibration across stream restarts
+    autotune_.reset();
+    enhancer_.reset();
+    doubler_.reset();
     eq_.reset();
     comp_.reset();
     vad_.reset();
@@ -61,6 +70,7 @@ void LiveProcessor::reset() {
     std::fill(lastOutMono_.begin(), lastOutMono_.end(), 0.0f);
     micPeakHold_ = outPeakHold_ = 0.0f;
     meters_.echoDelayMs.store(-1.0f, std::memory_order_relaxed);
+    if (calibrating_) finishCalibration();
 }
 
 void LiveProcessor::applyParams() noexcept {
@@ -73,7 +83,16 @@ void LiveProcessor::applyParams() noexcept {
     if (params_.consume(kDuckAttackMs, v)) ducker_.setAttackMs(v);
     if (params_.consume(kDuckReleaseMs, v)) ducker_.setReleaseMs(v);
     if (params_.consume(kAntiFeedback, v)) feedback_.setEnabled(v > 0.5f);
-    if (params_.consume(kFeedbackSensitivity, v)) feedback_.setSensitivity(v);
+    if (params_.consume(kFeedbackSensitivity, v)) {
+        userSensitivity_ = v;
+        if (!calibrating_) feedback_.setSensitivity(v);
+    }
+    if (params_.consume(kTuneAmount, v)) autotune_.setAmount(v);
+    if (params_.consume(kTuneKey, v)) autotune_.setKey((int) std::lround(v));
+    if (params_.consume(kTuneScale, v)) autotune_.setScale((int) std::lround(v));
+    if (params_.consume(kTuneSpeedMs, v)) autotune_.setSpeedMs(v);
+    if (params_.consume(kVoiceBody, v)) enhancer_.setAmount(v);
+    if (params_.consume(kDoubler, v)) doubler_.setAmount(v);
     if (params_.consume(kEqLowDb, v)) eq_.setLowDb(v);
     if (params_.consume(kEqMidDb, v)) eq_.setMidDb(v);
     if (params_.consume(kEqHighDb, v)) eq_.setHighDb(v);
@@ -103,6 +122,7 @@ void LiveProcessor::process(const float *mic, float *outStereo, int frames) noex
 
 void LiveProcessor::processFrame(const float *mic, float *out) noexcept {
     applyParams();
+    handleRequests();
     const int n = frame_;
 
     // Input meter on the raw microphone.
@@ -129,10 +149,13 @@ void LiveProcessor::processFrame(const float *mic, float *out) noexcept {
 
     for (int i = 0; i < n; ++i) voice_[(size_t) i] = gate_.process(voice_[(size_t) i]);
     feedback_.process(voice_.data(), n);
+    const float cal = calibrationGain(n);
     for (int i = 0; i < n; ++i) {
-        float x = eq_.process(voice_[(size_t) i]);
+        float x = autotune_.process(voice_[(size_t) i]);
+        x = enhancer_.process(x);
+        x = eq_.process(x);
         x = comp_.process(x);
-        voice_[(size_t) i] = x * voiceGain_.next() * micMute_.next();
+        voice_[(size_t) i] = x * voiceGain_.next() * micMute_.next() * cal;
     }
 
     music_.render(musicBuf_.data(), n);
@@ -141,9 +164,10 @@ void LiveProcessor::processFrame(const float *mic, float *out) noexcept {
     for (int i = 0; i < n; ++i) {
         const float v = voice_[(size_t) i];
         const float duck = ducker_.process(vad_.process(v));
-        const float mg = musicGain_.next() * duck;
+        const float mg = musicGain_.next() * duck * calMusicGain_.next();
         float l = v + musicBuf_[(size_t) i * 2] * mg;
         float r = v + musicBuf_[(size_t) i * 2 + 1] * mg;
+        doubler_.process(v, l, r);
         reverb_.process(v, l, r);
         const float master = masterGain_.next();
         l *= master;
@@ -154,6 +178,8 @@ void LiveProcessor::processFrame(const float *mic, float *out) noexcept {
         lastOutMono_[(size_t) i] = 0.5f * (l + r);
         outPeak = std::max(outPeak, std::max(std::fabs(l), std::fabs(r)));
     }
+
+    recorder_.write(out, n);
 
     // Reference for the canceller: exactly what the speaker will play, pre-aligned.
     std::copy(lastOutMono_.begin(), lastOutMono_.end(), renderRef_.begin());
@@ -167,6 +193,60 @@ void LiveProcessor::processFrame(const float *mic, float *out) noexcept {
     meters_.gateOpen.store(gate_.isOpen(), std::memory_order_relaxed);
     meters_.compGainReductionDb.store(comp_.gainReductionDb(), std::memory_order_relaxed);
     meters_.limiterGainDb.store(linToDb(limiter_.gain()), std::memory_order_relaxed);
+    meters_.pitchHz.store(autotune_.pitchHz(), std::memory_order_relaxed);
+    meters_.pitchNote.store(autotune_.note(), std::memory_order_relaxed);
+    meters_.pitchCents.store(autotune_.cents(), std::memory_order_relaxed);
+    meters_.tuneCorrection.store(autotune_.correctionSemis(), std::memory_order_relaxed);
+    meters_.deEssDb.store(enhancer_.deEssDb(), std::memory_order_relaxed);
+}
+
+void LiveProcessor::handleRequests() noexcept {
+    if (clearCalibration_.exchange(false, std::memory_order_acq_rel)) feedback_.unpinAll();
+
+    const int req = calibrationRequest_.exchange(kCalNone, std::memory_order_acq_rel);
+    if (req == kCalStart && !calibrating_ && feedback_.enabled()) {
+        calibrating_ = true;
+        calElapsed_ = 0.0f;
+        calBackoffDb_ = 0.0f;
+        calLastEvents_ = feedback_.eventCount();
+        feedback_.unpinAll();  // a new calibration replaces the previous one
+        feedback_.setPinning(true);
+        feedback_.setSensitivity(std::max(userSensitivity_, 0.8f));
+        calMusicGain_.set(0.0f);  // music would mask the room and feed the detector
+    } else if (req == kCalCancel && calibrating_) {
+        finishCalibration();
+    }
+}
+
+float LiveProcessor::calibrationGain(int frames) noexcept {
+    if (!calibrating_) return 1.0f;
+    if (!feedback_.enabled()) {
+        finishCalibration();
+        return 1.0f;
+    }
+    calElapsed_ += (float) frames / (float) sampleRate_;
+
+    // Every howl found backs the boost off, so the room never rings while its notch engages.
+    const int events = feedback_.eventCount();
+    if (events != calLastEvents_) {
+        calBackoffDb_ += kCalibrationBackoffDb * (float) (events - calLastEvents_);
+        calLastEvents_ = events;
+    }
+    if (calElapsed_ >= kCalibrationSeconds) {
+        finishCalibration();
+        return 1.0f;
+    }
+    meters_.calibration.store(calElapsed_ / kCalibrationSeconds, std::memory_order_relaxed);
+    const float ramp = std::min(calElapsed_ / kCalibrationRampSeconds, 1.0f);
+    return dbToLin(std::max(0.0f, ramp * kCalibrationBoostDb - calBackoffDb_));
+}
+
+void LiveProcessor::finishCalibration() noexcept {
+    calibrating_ = false;
+    feedback_.setPinning(false);
+    feedback_.setSensitivity(userSensitivity_);
+    calMusicGain_.set(1.0f);
+    meters_.calibration.store(-1.0f, std::memory_order_relaxed);
 }
 
 /**

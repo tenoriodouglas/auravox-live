@@ -6,7 +6,7 @@ internal object NativeBridge {
         System.loadLibrary("auravoxlive")
     }
 
-    external fun nativeStart(): Boolean
+    external fun nativeStart(inputDeviceId: Int): Boolean
 
     external fun nativeStop()
 
@@ -20,6 +20,16 @@ internal object NativeBridge {
 
     external fun nativeSnapshot(out: FloatArray)
 
+    external fun nativeCalibrate(start: Boolean)
+
+    external fun nativeClearCalibration()
+
+    external fun nativeRecordStart(): Boolean
+
+    external fun nativeRecordStop()
+
+    external fun nativeRecordRead(stereo: FloatArray, maxFrames: Int): Int
+
     external fun nativeMusicFlush(): Boolean
 
     external fun nativeMusicSetSource(sampleRate: Int, totalFrames: Long)
@@ -27,6 +37,10 @@ internal object NativeBridge {
     external fun nativeMusicPush(stereo: FloatArray, frames: Int): Int
 
     external fun nativeMusicSpace(): Int
+
+    external fun nativeMusicBuffered(): Int
+
+    external fun nativeMusicConsumed(): Long
 
     external fun nativeMusicSetPlaying(playing: Boolean)
 

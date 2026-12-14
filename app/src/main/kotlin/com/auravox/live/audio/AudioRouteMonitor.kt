@@ -11,16 +11,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Watches output devices. When the route changes (Bluetooth speaker connects or drops) it
- * notifies [onRouteChanged] once the platform has settled, so the engine can reopen its streams.
+ * Watches output and input devices. When the speaker route or the set of microphones changes
+ * it notifies [onDevicesChanged] once the platform has settled, so the engine can reopen its
+ * streams on the right devices.
  */
 class AudioRouteMonitor(context: Context) {
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private val _route = MutableStateFlow(currentRoute())
     val route: StateFlow<AudioRoute> = _route.asStateFlow()
+    private val _microphones = MutableStateFlow(currentMicrophones())
+    val microphones: StateFlow<List<Microphone>> = _microphones.asStateFlow()
 
-    private var listener: ((AudioRoute) -> Unit)? = null
+    private var listener: (() -> Unit)? = null
     private val settle = Runnable { publish() }
 
     private val callback = object : AudioDeviceCallback() {
@@ -29,9 +32,9 @@ class AudioRouteMonitor(context: Context) {
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = schedule()
     }
 
-    fun start(onRouteChanged: (AudioRoute) -> Unit) {
-        listener = onRouteChanged
-        _route.value = currentRoute()
+    fun start(onDevicesChanged: () -> Unit) {
+        listener = onDevicesChanged
+        refresh()
         audioManager.registerAudioDeviceCallback(callback, handler)
     }
 
@@ -43,6 +46,7 @@ class AudioRouteMonitor(context: Context) {
 
     fun refresh() {
         _route.value = currentRoute()
+        _microphones.value = currentMicrophones()
     }
 
     private fun schedule() {
@@ -51,10 +55,12 @@ class AudioRouteMonitor(context: Context) {
     }
 
     private fun publish() {
-        val next = currentRoute()
-        if (next == _route.value) return
-        _route.value = next
-        listener?.invoke(next)
+        val route = currentRoute()
+        val mics = currentMicrophones()
+        if (route == _route.value && mics == _microphones.value) return
+        _route.value = route
+        _microphones.value = mics
+        listener?.invoke()
     }
 
     private fun currentRoute(): AudioRoute {
@@ -62,6 +68,10 @@ class AudioRouteMonitor(context: Context) {
             .map { it.type to it.productName?.toString().orEmpty() }
         return AudioRoute.pick(outputs)
     }
+
+    private fun currentMicrophones(): List<Microphone> = Microphone.fromDevices(
+        audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).map { Triple(it.type, it.id, it.productName?.toString().orEmpty()) }
+    )
 
     private companion object {
         // A2DP needs a moment after the callback before media actually moves to it.

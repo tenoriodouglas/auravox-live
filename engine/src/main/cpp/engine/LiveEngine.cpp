@@ -14,8 +14,9 @@ LiveEngine::LiveEngine() = default;
 
 LiveEngine::~LiveEngine() { stop(); }
 
-bool LiveEngine::start() {
+bool LiveEngine::start(int inputDeviceId) {
     std::lock_guard<std::mutex> lock(lifecycle_);
+    requestedInputId_ = inputDeviceId > 0 ? inputDeviceId : 0;
     return startLocked();
 }
 
@@ -108,7 +109,17 @@ bool LiveEngine::openOutput() {
     return false;
 }
 
+/**
+ * Pinning the phone (or USB/wired) mic keeps Android from routing capture to a Bluetooth
+ * headset mic, which would switch the link to the HFP call profile (8-16 kHz, music lost).
+ * A pinned device that will not open falls back to the default route.
+ */
 bool LiveEngine::openInput() {
+    if (requestedInputId_ > 0 && openInputOn(requestedInputId_)) return true;
+    return openInputOn(0);
+}
+
+bool LiveEngine::openInputOn(int deviceId) {
     struct Attempt {
         oboe::PerformanceMode performance;
         oboe::SharingMode sharing;
@@ -129,12 +140,15 @@ bool LiveEngine::openInput() {
             ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)
             // VoicePerformance skips the platform AEC/NS/AGC; the engine does its own.
             ->setInputPreset(oboe::InputPreset::VoicePerformance);
+        if (deviceId > 0) b.setDeviceId(deviceId);
         const oboe::Result r = b.openStream(input_);
         if (r == oboe::Result::OK) {
             framesPerBurst_ = std::max(input_->getFramesPerBurst(), 1);
             lowLatencyInput_.store(input_->getPerformanceMode() == oboe::PerformanceMode::LowLatency,
                                    std::memory_order_relaxed);
-            LOGI("input: device %d, burst %d, ladder %d", input_->getDeviceId(), framesPerBurst_, i);
+            inputDeviceId_.store(input_->getDeviceId(), std::memory_order_relaxed);
+            LOGI("input: device %d (asked %d), burst %d, ladder %d", input_->getDeviceId(), deviceId,
+                 framesPerBurst_, i);
             return true;
         }
         LOGW("input attempt %d failed: %s", i, oboe::convertToText(r));

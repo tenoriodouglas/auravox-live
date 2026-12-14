@@ -22,8 +22,8 @@ android {
             }
         }
         ndk {
-            // Phones only: WebRTC APM is prebuilt per ABI and every current device is arm64.
-            abiFilters += "arm64-v8a"
+            // Phones (arm64) plus emulators and ChromeOS (x86_64); WebRTC APM is prebuilt per ABI.
+            abiFilters += listOf("arm64-v8a", "x86_64")
         }
     }
 

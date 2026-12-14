@@ -29,7 +29,8 @@ android {
         // CI sets VERSION_CODE = run number, so every build is unique and increasing.
         versionCode = secret("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = "0.1.0"
-        ndk { abiFilters += "arm64-v8a" }
+        // x86_64 covers emulators and ChromeOS.
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
     signingConfigs {
@@ -97,6 +98,7 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.media3.session)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)

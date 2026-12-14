@@ -5,7 +5,7 @@
 namespace av {
 
 /**
- * Parameter ids shared with LiveParam.kt (checked by LiveParamContractTest).
+ * Parameter ids shared with LiveParam.kt (checked by NativeContractTest).
  * Ids are append-only: never renumber.
  */
 enum LiveParamId {
@@ -27,6 +27,12 @@ enum LiveParamId {
     kMicMuted = 15,
     kMasterGainDb = 16,
     kLimiterCeilingDb = 17,
+    kTuneAmount = 18,
+    kTuneKey = 19,
+    kTuneScale = 20,
+    kTuneSpeedMs = 21,
+    kVoiceBody = 22,
+    kDoubler = 23,
     kParamCount = 32
 };
 
@@ -45,6 +51,7 @@ inline float defaultParam(int id) {
         case kCompRatio: return 3.0f;
         case kEchoCancel: return 1.0f;
         case kLimiterCeilingDb: return -1.0f;
+        case kTuneSpeedMs: return 40.0f;
         default: return 0.0f;
     }
 }

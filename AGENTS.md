@@ -15,7 +15,10 @@ Contexto para quem continua o desenvolvimento. Visão geral no [README](README.m
 
 - Nada no callback de áudio aloca, trava ou chama JNI. Os testes `AllocationScope` verificam isso — mantenha-os.
 - Ids em `LiveParams.h` / `Telemetry.h` espelhados em `LiveParam.kt` / `Telemetry.kt` (`NativeContractTest`).
-- Ordem: AEC antes do gate (ver arquitetura).
+- Ordem: AEC antes do gate (ver arquitetura). Autotune depois da anti-microfonia (o detector vê a voz sem correção).
+- Pedidos de controle que não são parâmetros (calibração, limpar calibração) usam atômicos próprios, nunca o
+  `ParamStore`: o `touchAll()` de um restart reaplicaria o comando.
+- Calibração sobrevive a restart na mesma taxa (`FeedbackSuppressor::softReset`).
 - Versão do WebRTC APM fixada em `tools/build-webrtc-apm.sh` (tag + commit); mudar invalida o cache do CI.
 
 ## Como validar antes de enviar

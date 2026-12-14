@@ -25,7 +25,9 @@ LiveEngine &engine() {
 
 extern "C" {
 
-JNIEXPORT jboolean JNICALL JNI_FN(nativeStart)(JNIEnv *, jobject) { return engine().start(); }
+JNIEXPORT jboolean JNICALL JNI_FN(nativeStart)(JNIEnv *, jobject, jint inputDeviceId) {
+    return engine().start(inputDeviceId);
+}
 
 JNIEXPORT void JNICALL JNI_FN(nativeStop)(JNIEnv *, jobject) { engine().stop(); }
 
@@ -78,7 +80,54 @@ JNIEXPORT void JNICALL JNI_FN(nativeSnapshot)(JNIEnv *env, jobject, jfloatArray 
     v[av::kTelRunning] = e.isRunning() ? 1.0f : 0.0f;
     v[av::kTelExclusiveOutput] = e.exclusiveOutput() ? 1.0f : 0.0f;
     v[av::kTelLowLatencyInput] = e.lowLatencyInput() ? 1.0f : 0.0f;
+    v[av::kTelPitchHz] = m.pitchHz.load(r);
+    v[av::kTelPitchNote] = (float) m.pitchNote.load(r);
+    v[av::kTelPitchCents] = m.pitchCents.load(r);
+    v[av::kTelTuneCorrection] = m.tuneCorrection.load(r);
+    v[av::kTelCalibration] = m.calibration.load(r);
+    v[av::kTelPinnedNotches] = (float) p.feedback().pinnedNotches();
+    v[av::kTelRecording] = p.recorder().enabled() ? 1.0f : 0.0f;
+    v[av::kTelRecordOverruns] = (float) p.recorder().overruns();
+    v[av::kTelInputDeviceId] = (float) e.inputDeviceId();
+    v[av::kTelDeEssDb] = m.deEssDb.load(r);
     env->SetFloatArrayRegion(out, 0, av::kTelCount, v);
+}
+
+// ---- room calibration ----
+
+JNIEXPORT void JNICALL JNI_FN(nativeCalibrate)(JNIEnv *, jobject, jboolean start) {
+    engine().processor().requestCalibration(start);
+}
+
+JNIEXPORT void JNICALL JNI_FN(nativeClearCalibration)(JNIEnv *, jobject) {
+    engine().processor().requestClearCalibration();
+}
+
+// ---- recorder ----
+
+JNIEXPORT jboolean JNICALL JNI_FN(nativeRecordStart)(JNIEnv *, jobject) {
+    auto &e = engine();
+    if (!e.isPrepared()) return JNI_FALSE;
+    e.processor().recorder().start();
+    return JNI_TRUE;
+}
+
+JNIEXPORT void JNICALL JNI_FN(nativeRecordStop)(JNIEnv *, jobject) {
+    auto &e = engine();
+    if (e.isPrepared()) e.processor().recorder().stop();
+}
+
+/** Pops up to maxFrames interleaved stereo frames; returns frames copied. */
+JNIEXPORT jint JNICALL JNI_FN(nativeRecordRead)(JNIEnv *env, jobject, jfloatArray data, jint maxFrames) {
+    auto &e = engine();
+    if (!e.isPrepared()) return 0;
+    const jsize len = env->GetArrayLength(data);
+    if (maxFrames <= 0 || maxFrames * 2 > len) return 0;
+    auto *ptr = static_cast<jfloat *>(env->GetPrimitiveArrayCritical(data, nullptr));
+    if (!ptr) return 0;
+    const int got = e.processor().recorder().read(ptr, maxFrames);
+    env->ReleasePrimitiveArrayCritical(data, ptr, 0);
+    return got;
 }
 
 // ---- music player ----
@@ -112,6 +161,15 @@ JNIEXPORT jint JNICALL JNI_FN(nativeMusicPush)(JNIEnv *env, jobject, jfloatArray
     const int pushed = e.processor().music().push(ptr, frames);
     env->ReleasePrimitiveArrayCritical(data, ptr, JNI_ABORT);
     return pushed;
+}
+
+JNIEXPORT jint JNICALL JNI_FN(nativeMusicBuffered)(JNIEnv *, jobject) {
+    auto &e = engine();
+    return e.isPrepared() ? e.processor().music().buffered() : 0;
+}
+
+JNIEXPORT jlong JNICALL JNI_FN(nativeMusicConsumed)(JNIEnv *, jobject) {
+    return (jlong) engine().processor().music().consumedFrames();
 }
 
 JNIEXPORT jint JNICALL JNI_FN(nativeMusicSpace)(JNIEnv *, jobject) {

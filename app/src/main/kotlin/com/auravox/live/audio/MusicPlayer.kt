@@ -6,29 +6,35 @@ import com.auravox.live.data.Track
 import com.auravox.live.engine.LiveEngine
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** What the player is on, for the UI and the media session. */
+data class PlaybackProgress(val track: Track, val positionMs: Long, val durationMs: Long)
+
 /**
- * Internal player: decodes on its own thread and streams PCM into the engine, which mixes it
- * with the voice. Music must go through the engine so AEC3 sees it as part of the reference.
+ * Internal player: decodes the playlist on its own thread and streams PCM into the engine,
+ * which mixes it with the voice. Music must go through the engine so AEC3 sees it as part of
+ * the reference. Tracks follow each other gaplessly or with a crossfade ([PlaylistStream]).
+ *
+ * @param nextTrack the track after the given one (repeat mode applied), null to stop.
  */
-class MusicPlayer(private val context: Context) {
+class MusicPlayer(private val context: Context, private val nextTrack: (Track) -> Track?) {
     private var thread: Thread? = null
     private val running = AtomicBoolean(false)
 
     @Volatile
-    var current: Track? = null
-        private set
+    private var stream: PlaylistStream<Track>? = null
+
+    @Volatile
+    var crossfadeSeconds: Float = 0f
 
     /** Starts [track] from the beginning. Returns false when the file cannot be decoded. */
     fun play(track: Track): Boolean {
         stopDecoder()
         LiveEngine.Music.setPlaying(false)
         LiveEngine.Music.flush()
-        val source = PcmSource.open(context, track.uri) ?: return false
-        val totalFrames = source.durationUs * source.sampleRate / 1_000_000L
-        LiveEngine.Music.setSource(source.sampleRate, totalFrames)
-        current = track
+        val input = open(track) ?: return false
         running.set(true)
-        thread = Thread({ pump(source) }, "live-decoder").apply {
+        startStream(Deck(track, input, 0))
+        thread = Thread({ pump() }, "live-decoder").apply {
             priority = Thread.NORM_PRIORITY + 1
             start()
         }
@@ -39,14 +45,35 @@ class MusicPlayer(private val context: Context) {
     fun pause() = LiveEngine.Music.setPlaying(false)
 
     fun resume() {
-        if (current != null) LiveEngine.Music.setPlaying(true)
+        if (stream != null) LiveEngine.Music.setPlaying(true)
     }
 
     fun stop() {
         stopDecoder()
         LiveEngine.Music.setPlaying(false)
         LiveEngine.Music.flush()
-        current = null
+        stream = null
+    }
+
+    /** Track under the playhead right now (the engine's consumed count, not the decoder's). */
+    fun progress(): PlaybackProgress? {
+        val s = stream ?: return null
+        val segment = PlaylistStream.segmentAt(s.segments, LiveEngine.Music.consumed()) ?: return null
+        val rate = s.sampleRate.coerceAtLeast(1)
+        val pos = (LiveEngine.Music.consumed() - segment.startFrame).coerceAtLeast(0)
+        return PlaybackProgress(segment.track, pos * 1000 / rate, segment.totalFrames * 1000 / rate)
+    }
+
+    private fun open(track: Track): StereoInput? = PcmSource.open(context, track.uri)?.let(::StereoReader)
+
+    private fun startStream(first: Deck<Track>) {
+        LiveEngine.Music.setSource(first.input.sampleRate, first.input.totalFrames)
+        stream = PlaylistStream(
+            first,
+            fadeFrames = { (crossfadeSeconds * first.input.sampleRate).toInt() },
+            nextTrack = nextTrack,
+            open = ::open
+        )
     }
 
     private fun stopDecoder() {
@@ -58,30 +85,30 @@ class MusicPlayer(private val context: Context) {
         thread = null
     }
 
-    private fun pump(source: PcmSource) {
-        val stereo = FloatArray(CHUNK_FRAMES * 2)
+    private fun pump() {
+        val chunk = FloatArray(CHUNK_FRAMES * 2)
+        var active: PlaylistStream<Track>? = null
         try {
             while (running.get()) {
+                val s = stream ?: break
+                active = s
                 // Ring full: the audio thread drains it in real time.
                 if (LiveEngine.Music.space() < CHUNK_FRAMES) {
                     Thread.sleep(IDLE_MS)
                     continue
                 }
-                val more = source.read { data, samples ->
-                    val channels = source.channels.coerceAtLeast(1)
-                    val frames = samples / channels
-                    var offset = 0
-                    while (offset < frames && running.get()) {
-                        val chunk = minOf(CHUNK_FRAMES, frames - offset)
-                        StereoInterleaver.interleave(data, offset, chunk, channels, stereo)
-                        pushAll(stereo, chunk)
-                        offset += chunk
-                    }
-                }
-                if (!more) {
+                val n = s.fill(chunk, CHUNK_FRAMES)
+                if (n > 0) pushAll(chunk, n)
+                if (!s.ended) continue
+
+                val handoff = s.handoff
+                if (handoff == null) {
                     LiveEngine.Music.setEndOfStream(true)
                     break
                 }
+                // Next track has another sample rate: let this one finish, then switch the source.
+                while (running.get() && LiveEngine.Music.buffered() > 0) Thread.sleep(IDLE_MS)
+                if (running.get()) startStream(handoff) else handoff.input.release()
             }
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
@@ -89,7 +116,8 @@ class MusicPlayer(private val context: Context) {
             Log.w(TAG, "decoder stopped", e)
             LiveEngine.Music.setEndOfStream(true)
         } finally {
-            source.release()
+            // Only this thread's own stream: a newer play() may already have installed another.
+            active?.release()
         }
     }
 

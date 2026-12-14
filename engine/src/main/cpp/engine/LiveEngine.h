@@ -25,7 +25,8 @@ public:
     LiveEngine();
     ~LiveEngine() override;
 
-    bool start();
+    /** inputDeviceId pins the microphone (0 = platform default). */
+    bool start(int inputDeviceId = 0);
     void stop();
     /** Closes and reopens the streams, e.g. after the output device changed. */
     bool restart();
@@ -43,6 +44,7 @@ public:
     int xrunCount() const { return xruns_.load(std::memory_order_relaxed); }
     int restartCount() const { return restarts_.load(std::memory_order_relaxed); }
     int outputDeviceId() const { return outputDeviceId_.load(std::memory_order_relaxed); }
+    int inputDeviceId() const { return inputDeviceId_.load(std::memory_order_relaxed); }
     bool exclusiveOutput() const { return exclusiveOutput_.load(std::memory_order_relaxed); }
     bool lowLatencyInput() const { return lowLatencyInput_.load(std::memory_order_relaxed); }
 
@@ -57,6 +59,7 @@ private:
     void stopLocked();
     bool openOutput();
     bool openInput();
+    bool openInputOn(int deviceId);
     void closeStreams();
     void updateLatency();
     void adaptBufferSize();
@@ -75,6 +78,7 @@ private:
     int framesPerBurst_ = 192;
     int pollCounter_ = 0;
     int lastXRun_ = 0;
+    int requestedInputId_ = 0;
 
     std::atomic<bool> running_{false};
     std::atomic<bool> preparedFlag_{false};
@@ -82,7 +86,7 @@ private:
     std::atomic<bool> restarting_{false};
     std::atomic<bool> denormalsSet_{false};
     std::atomic<float> inLatencyMs_{0.0f}, outLatencyMs_{0.0f}, totalLatencyMs_{0.0f};
-    std::atomic<int> xruns_{0}, restarts_{0}, outputDeviceId_{0};
+    std::atomic<int> xruns_{0}, restarts_{0}, outputDeviceId_{0}, inputDeviceId_{0};
     std::atomic<bool> exclusiveOutput_{false}, lowLatencyInput_{false};
 };
 

@@ -62,6 +62,8 @@ public:
 
     int push(const float *stereo, int frames) noexcept { return ring_.push(stereo, frames); }
     int space() const { return ring_.space(); }
+    /** Frames pushed but not yet played. */
+    int buffered() const { return ring_.available(); }
 
     // ---- any thread ----
 
@@ -69,6 +71,9 @@ public:
         const int rate = sourceRate_.load(std::memory_order_relaxed);
         return rate > 0 ? 1000.0 * (double) consumed_.load(std::memory_order_relaxed) / rate : 0.0;
     }
+
+    /** Source frames played since the last setSource(). */
+    int64_t consumedFrames() const { return consumed_.load(std::memory_order_relaxed); }
 
     double durationMs() const {
         const int rate = sourceRate_.load(std::memory_order_relaxed);

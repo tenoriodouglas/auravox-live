@@ -1,6 +1,6 @@
 package com.auravox.live.engine
 
-/** Engine parameter ids. Must match core/LiveParams.h (enforced by LiveParamContractTest). */
+/** Engine parameter ids. Must match core/LiveParams.h (enforced by NativeContractTest). */
 object LiveParam {
     const val VOICE_GAIN_DB = 0
     const val MUSIC_GAIN_DB = 1
@@ -20,4 +20,10 @@ object LiveParam {
     const val MIC_MUTED = 15
     const val MASTER_GAIN_DB = 16
     const val LIMITER_CEILING_DB = 17
+    const val TUNE_AMOUNT = 18
+    const val TUNE_KEY = 19
+    const val TUNE_SCALE = 20
+    const val TUNE_SPEED_MS = 21
+    const val VOICE_BODY = 22
+    const val DOUBLER = 23
 }

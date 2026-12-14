@@ -10,7 +10,8 @@ namespace av {
  *
  * engage() places a notch at a howling frequency or deepens an existing one within
  * kMatchCents. Depth ramps toward its target (no clicks), is held while the howl keeps
- * returning and is released slowly afterwards, freeing the slot.
+ * returning and is released slowly afterwards, freeing the slot. Pinned notches (found
+ * by the room calibration) never release and are recycled last.
  */
 class NotchBank {
 public:
@@ -20,6 +21,7 @@ public:
     static constexpr float kStepDepthDb = 6.0f;
     static constexpr float kMaxDepthDb = 30.0f;
     static constexpr float kBandwidthOct = 1.0f / 12.0f;  // one semitone
+    static constexpr int kMaxPinned = 5;                  // leaves slots for live howls
 
     void prepare(float sampleRate) {
         sr_ = sampleRate;
@@ -41,15 +43,17 @@ public:
     /** Attack speed of depth changes. */
     float attackDbPerSecond = 400.0f;
 
-    /** Places or deepens a notch. Returns the slot index used. */
-    int engage(float freqHz) noexcept {
+    /** Places or deepens a notch; `pin` keeps it for the session. Returns the slot used. */
+    int engage(float freqHz, bool pin = false) noexcept {
         if (freqHz <= 20.0f || freqHz >= sr_ * 0.49f) return -1;
+        pin = pin && pinnedCount() < kMaxPinned;
         for (int i = 0; i < kSlots; ++i) {
             Slot &s = slots_[i];
             if (s.active && std::fabs(1200.0f * std::log2(freqHz / s.freqHz)) < kMatchCents) {
-                s.targetDb = std::fmin(s.targetDb + kStepDepthDb, kMaxDepthDb);
+                s.targetDb = std::fmin(std::fmax(s.targetDb, s.depthDb) + kStepDepthDb, kMaxDepthDb);
                 s.freqHz = 0.5f * (s.freqHz + freqHz);
                 s.lastTrigger = clock_;
+                s.pinned = s.pinned || pin;
                 s.dirty = true;
                 return i;
             }
@@ -57,19 +61,46 @@ public:
         int pick = -1;
         for (int i = 0; i < kSlots && pick < 0; ++i) if (!slots_[i].active) pick = i;
         if (pick < 0) {
-            // All busy: recycle the one that has gone longest without howling.
-            pick = 0;
-            for (int i = 1; i < kSlots; ++i)
-                if (slots_[i].lastTrigger < slots_[pick].lastTrigger) pick = i;
+            // All busy: recycle the unpinned one that has gone longest without howling.
+            for (int i = 0; i < kSlots; ++i) {
+                if (slots_[i].pinned) continue;
+                if (pick < 0 || slots_[i].lastTrigger < slots_[pick].lastTrigger) pick = i;
+            }
+            if (pick < 0) pick = 0;
         }
         Slot &s = slots_[pick];
         s = Slot{};
         s.active = true;
+        s.pinned = pin;
         s.freqHz = freqHz;
         s.targetDb = kInitialDepthDb;
         s.lastTrigger = clock_;
         s.dirty = true;
         return pick;
+    }
+
+    /** Drops live notches but keeps the calibration ones (stream restart, same room). */
+    void clearUnpinned() noexcept {
+        for (auto &s : slots_) {
+            if (!s.pinned) s = Slot{};
+            else s.filter.reset();
+        }
+    }
+
+    /** Lets pinned notches release like any other. */
+    void unpinAll() noexcept {
+        for (auto &s : slots_) {
+            if (s.pinned) {
+                s.pinned = false;
+                s.lastTrigger = clock_;
+            }
+        }
+    }
+
+    int pinnedCount() const {
+        int n = 0;
+        for (const auto &s : slots_) n += s.active && s.pinned ? 1 : 0;
+        return n;
     }
 
     /** Advances depth ramps and releases; call once per block before process(). */
@@ -78,7 +109,7 @@ public:
         clock_ += dt;
         for (auto &s : slots_) {
             if (!s.active) continue;
-            if (clock_ - s.lastTrigger > holdSeconds) {
+            if (!s.pinned && clock_ - s.lastTrigger > holdSeconds) {
                 s.targetDb = std::fmax(0.0f, s.targetDb - releaseDbPerSecond * dt);
             }
             const float diff = s.targetDb - s.depthDb;
@@ -110,6 +141,7 @@ public:
     }
 
     bool active(int i) const { return slots_[i].active; }
+    bool pinned(int i) const { return slots_[i].pinned; }
     float frequency(int i) const { return slots_[i].freqHz; }
     float depthDb(int i) const { return slots_[i].depthDb; }
     float q() const { return q_; }
@@ -118,6 +150,7 @@ public:
 private:
     struct Slot {
         bool active = false;
+        bool pinned = false;
         bool dirty = false;
         float freqHz = 1000.0f;
         float depthDb = 0.0f;

@@ -49,3 +49,14 @@ class NativeContractTest {
         assertEquals(Telemetry.SAMPLE_RATE, t.sampleRate)
     }
 }
+
+class TelemetryTest {
+    @Test
+    fun echoStateFollowsDelayAndErle() {
+        val aec = Telemetry(echoBackend = EchoBackend.WEBRTC_AEC3)
+        assertEquals(EchoState.UNAVAILABLE, Telemetry().echoState)
+        assertEquals(EchoState.MEASURING, aec.echoState)
+        assertEquals(EchoState.CONVERGING, aec.copy(echoDelayMs = 220f, echoErleDb = 2f).echoState)
+        assertEquals(EchoState.ACTIVE, aec.copy(echoDelayMs = 220f, echoErleDb = 25f).echoState)
+    }
+}

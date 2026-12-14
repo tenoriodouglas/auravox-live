@@ -87,11 +87,15 @@ jobs:
 
       - uses: actions/cache@v5
         with:
-          path: third_party/webrtc-apm/arm64-v8a
+          path: |
+            third_party/webrtc-apm/arm64-v8a
+            third_party/webrtc-apm/x86_64
           key: webrtc-apm-android-${{ hashFiles('tools/build-webrtc-apm.sh') }}
 
       - name: WebRTC APM (Android)
-        run: tools/build-webrtc-apm.sh android arm64-v8a
+        run: |
+          tools/build-webrtc-apm.sh android arm64-v8a
+          tools/build-webrtc-apm.sh android x86_64
 
       - uses: gradle/actions/setup-gradle@v6
 
@@ -199,12 +203,16 @@ jobs:
       - uses: actions/cache@v5
         if: env.HAS_SECRETS == 'true'
         with:
-          path: third_party/webrtc-apm/arm64-v8a
+          path: |
+            third_party/webrtc-apm/arm64-v8a
+            third_party/webrtc-apm/x86_64
           key: webrtc-apm-android-${{ hashFiles('tools/build-webrtc-apm.sh') }}
 
       - name: WebRTC APM (Android)
         if: env.HAS_SECRETS == 'true'
-        run: tools/build-webrtc-apm.sh android arm64-v8a
+        run: |
+          tools/build-webrtc-apm.sh android arm64-v8a
+          tools/build-webrtc-apm.sh android x86_64
 
       - uses: gradle/actions/setup-gradle@v6
         if: env.HAS_SECRETS == 'true'

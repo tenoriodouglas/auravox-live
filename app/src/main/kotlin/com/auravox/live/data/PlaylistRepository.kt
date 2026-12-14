@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,7 +46,7 @@ class PlaylistRepository(context: Context) {
         val granted = resolver.persistedUriPermissions.map { it.uri }.toSet()
         return raw.split(SEPARATOR).mapNotNull { entry ->
             val parts = entry.split(FIELD, limit = 2)
-            val uri = Uri.parse(parts[0])
+            val uri = parts[0].toUri()
             if (uri in granted) Track(uri, parts.getOrElse(1) { uri.lastPathSegment.orEmpty() }) else null
         }
     }
