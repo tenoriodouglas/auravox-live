@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -28,17 +28,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.auravox.live.R
 import com.auravox.live.audio.Microphone
+import com.auravox.live.data.EchoStyle
 import com.auravox.live.data.LiveSettings
 import com.auravox.live.data.LiveSettings.Ranges
 import com.auravox.live.data.MicChoice
 import com.auravox.live.data.Preset
 import com.auravox.live.data.SoundProfile
-import com.auravox.live.data.TuneScale
 import com.auravox.live.engine.Telemetry
 import com.auravox.live.ui.components.ChoiceMenu
 import com.auravox.live.ui.components.LabeledSlider
@@ -145,11 +144,9 @@ private fun presetLabel(p: Preset) = stringResource(
     }
 )
 
-/** Full voice, doubler and autotune, with a live tuner. */
+/** Full voice and noise reduction. */
 @Composable
-fun VoiceCard(s: LiveSettings, t: Telemetry, update: Update) {
-    val notes = stringArrayResource(R.array.note_names)
-    val scales = stringArrayResource(R.array.scale_names)
+fun VoiceCard(s: LiveSettings, update: Update) {
     SectionCard(stringResource(R.string.section_voice)) {
         LabeledSlider(stringResource(R.string.voice_body), s.voiceBody, Ranges.UNIT, percent(s.voiceBody), { v ->
             update { it.copy(voiceBody = v) }
@@ -159,57 +156,52 @@ fun VoiceCard(s: LiveSettings, t: Telemetry, update: Update) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        LabeledSlider(stringResource(R.string.doubler), s.doubler, Ranges.UNIT, percent(s.doubler), { v ->
-            update { it.copy(doubler = v) }
-        })
-
         LabeledSwitch(
             stringResource(R.string.noise_reduction),
             s.noiseReduction,
             { v -> update { it.copy(noiseReduction = v) } },
             supporting = stringResource(R.string.noise_reduction_hint)
         )
-        LabeledSwitch(stringResource(R.string.autotune), s.tuneEnabled, { v ->
-            update { it.copy(tuneEnabled = v) }
-        }, supporting = stringResource(R.string.autotune_hint))
-        if (s.tuneEnabled) {
-            LabeledSlider(stringResource(R.string.tune_amount), s.tuneAmount, Ranges.UNIT, percent(s.tuneAmount), { v ->
-                update { it.copy(tuneAmount = v) }
+    }
+}
+
+/** Echo effect on the voice: one-tap styles plus amount, time and repeats. */
+@Composable
+fun EchoCard(s: LiveSettings, update: Update) {
+    SectionCard(stringResource(R.string.section_echo)) {
+        LabeledSwitch(
+            stringResource(R.string.echo_effect),
+            s.echoEnabled,
+            { v -> update { it.copy(echoEnabled = v) } },
+            supporting = stringResource(R.string.echo_effect_hint)
+        )
+        if (s.echoEnabled) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EchoStyle.entries.forEach { style ->
+                    FilterChip(selected = style.matches(s), onClick = { update(style::applyTo) }, label = { Text(echoStyleLabel(style)) })
+                }
+            }
+            LabeledSlider(stringResource(R.string.echo_amount), s.echoAmount, Ranges.UNIT, percent(s.echoAmount), { v ->
+                update { it.copy(echoAmount = v) }
             })
-            LabeledSlider(stringResource(R.string.tune_speed), s.tuneSpeedMs, Ranges.TUNE_SPEED, tuneSpeedLabel(s.tuneSpeedMs), { v ->
-                update { it.copy(tuneSpeedMs = v) }
+            LabeledSlider(stringResource(R.string.echo_time), s.echoTimeMs, Ranges.ECHO_TIME, "${s.echoTimeMs.toInt()} ms", { v ->
+                update { it.copy(echoTimeMs = v) }
             })
-            ChoiceMenu(stringResource(R.string.tune_key), s.tuneKey, (0..11).toList(), {
-                notes[it]
-            }, { v -> update { it.copy(tuneKey = v) } })
-            ChoiceMenu(stringResource(R.string.tune_scale), s.tuneScale, TuneScale.entries, { scales[it.ordinal] }, { v ->
-                update { it.copy(tuneScale = v) }
+            LabeledSlider(stringResource(R.string.echo_repeats), s.echoRepeats, Ranges.ECHO_REPEATS, percent(s.echoRepeats), { v ->
+                update { it.copy(echoRepeats = v) }
             })
-            Tuner(t, notes)
         }
     }
 }
 
 @Composable
-private fun Tuner(t: Telemetry, notes: Array<String>) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.Tune, contentDescription = null, tint = LiveColors.Muted)
-        Spacer(Modifier.width(8.dp))
-        val text = if (t.pitchNote in 0..11) {
-            stringResource(R.string.tuner_reading, notes[t.pitchNote], t.pitchCents.toInt(), t.tuneCorrection * 100f)
-        } else {
-            stringResource(R.string.tuner_idle)
-        }
-        Text(text, style = MaterialTheme.typography.bodyMedium)
+private fun echoStyleLabel(style: EchoStyle) = stringResource(
+    when (style) {
+        EchoStyle.SHORT -> R.string.echo_short
+        EchoStyle.KARAOKE -> R.string.echo_karaoke
+        EchoStyle.LONG -> R.string.echo_long
     }
-}
-
-@Composable
-private fun tuneSpeedLabel(ms: Float) = when {
-    ms <= 15f -> stringResource(R.string.tune_speed_robotic, ms.toInt())
-    ms >= 100f -> stringResource(R.string.tune_speed_natural, ms.toInt())
-    else -> "${ms.toInt()} ms"
-}
+)
 
 /** Calibration controls, shown inside the protection card. */
 @Composable

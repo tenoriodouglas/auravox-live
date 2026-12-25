@@ -27,9 +27,8 @@ bool LiveProcessor::prepare(int sampleRate, int maxBlock, std::unique_ptr<EchoCa
 
     gate_.prepare(sr);
     feedback_.prepare(sr);
-    autotune_.prepare(sr);
     enhancer_.prepare(sr);
-    doubler_.prepare(sr);
+    vocalEcho_.prepare(sr);
     eq_.prepare(sr);
     comp_.prepare(sr);
     vad_.prepare(sr);
@@ -67,9 +66,8 @@ void LiveProcessor::reset() {
     noiseMix_ = 0.0f;
     gate_.reset();
     feedback_.softReset();  // keeps the room calibration across stream restarts
-    autotune_.reset();
     enhancer_.reset();
-    doubler_.reset();
+    vocalEcho_.reset();
     eq_.reset();
     comp_.reset();
     vad_.reset();
@@ -96,19 +94,23 @@ void LiveProcessor::applyParams() noexcept {
         userSensitivity_ = v;
         if (!calibrating_) feedback_.setSensitivity(v);
     }
-    if (params_.consume(kTuneAmount, v)) autotune_.setAmount(v);
-    if (params_.consume(kTuneKey, v)) autotune_.setKey((int) std::lround(v));
-    if (params_.consume(kTuneScale, v)) autotune_.setScale((int) std::lround(v));
-    if (params_.consume(kTuneSpeedMs, v)) autotune_.setSpeedMs(v);
     if (params_.consume(kVoiceBody, v)) enhancer_.setAmount(v);
-    if (params_.consume(kDoubler, v)) doubler_.setAmount(v);
     if (params_.consume(kEqLowDb, v)) eq_.setLowDb(v);
     if (params_.consume(kEqMidDb, v)) eq_.setMidDb(v);
     if (params_.consume(kEqHighDb, v)) eq_.setHighDb(v);
-    if (params_.consume(kReverbMix, v)) reverb_.mix = clampf(v, 0.0f, 1.0f);
+    if (params_.consume(kReverbMix, v)) reverb_.setMix(v);
+    if (params_.consume(kEchoMix, v)) vocalEcho_.setMix(v);
+    if (params_.consume(kEchoTimeMs, v)) vocalEcho_.setTimeMs(v);
+    if (params_.consume(kEchoRepeats, v)) vocalEcho_.setRepeats(v);
     if (params_.consume(kGateThresholdDb, v)) gate_.setThresholdDb(v);
     if (params_.consume(kLimiterCeilingDb, v)) limiter_.setCeilingDb(std::min(v, 0.0f));
-    if (params_.consume(kEchoCancel, v)) echoEnabled_ = v > 0.5f;
+    if (params_.consume(kEchoCancel, v)) {
+        echoEnabled_ = v > 0.5f;
+        if (!echoEnabled_) {
+            meters_.echoDelayMs.store(-1.0f, std::memory_order_relaxed);
+            meters_.echoErleDb.store(-1.0f, std::memory_order_relaxed);
+        }
+    }
     if (params_.consume(kNoiseReduction, v)) noiseEnabled_ = v > 0.5f;
 
     bool compChanged = false;
@@ -147,12 +149,12 @@ void LiveProcessor::processFrame(const float *mic, float *out) noexcept {
     meters_.micPeakDb.store(linToDb(micPeakHold_), std::memory_order_relaxed);
     meters_.micRmsDb.store(powToDb((float) (energy / n)), std::memory_order_relaxed);
 
-    // Echo path delay is measured on the raw signals, independent of the canceller.
-    delayEstimator_.process(lastOutMono_.data(), micRaw_.data(), n);
-    updateAlignment();
 
     for (int i = 0; i < n; ++i) voice_[(size_t) i] = rumble_[1].process(rumble_[0].process(micRaw_[(size_t) i]));
     if (echoEnabled_ && aec_) {
+        // The delay search is costly, so it only runs for the canceller that needs it.
+        delayEstimator_.process(lastOutMono_.data(), micRaw_.data(), n);
+        updateAlignment();
         aec_->processCapture(voice_.data());
         meters_.echoErleDb.store(aec_->erleDb(), std::memory_order_relaxed);
     }
@@ -162,8 +164,7 @@ void LiveProcessor::processFrame(const float *mic, float *out) noexcept {
     feedback_.process(voice_.data(), n);
     const float cal = calibrationGain(n);
     for (int i = 0; i < n; ++i) {
-        float x = autotune_.process(voice_[(size_t) i]);
-        x = enhancer_.process(x);
+        float x = enhancer_.process(voice_[(size_t) i]);
         x = eq_.process(x);
         x = comp_.process(x);
         voice_[(size_t) i] = x * voiceGain_.next() * micMute_.next() * cal;
@@ -178,7 +179,7 @@ void LiveProcessor::processFrame(const float *mic, float *out) noexcept {
         const float mg = musicGain_.next() * duck * calMusicGain_.next();
         float l = v + musicBuf_[(size_t) i * 2] * mg;
         float r = v + musicBuf_[(size_t) i * 2 + 1] * mg;
-        doubler_.process(v, l, r);
+        vocalEcho_.process(v, l, r);
         reverb_.process(v, l, r);
         const float master = masterGain_.next();
         l *= master;
@@ -193,9 +194,11 @@ void LiveProcessor::processFrame(const float *mic, float *out) noexcept {
     recorder_.write(out, n);
 
     // Reference for the canceller: exactly what the speaker will play, pre-aligned.
-    std::copy(lastOutMono_.begin(), lastOutMono_.end(), renderRef_.begin());
-    renderAlign_.process(renderRef_.data(), n);
-    if (echoEnabled_ && aec_) aec_->analyzeRender(renderRef_.data());
+    if (echoEnabled_ && aec_) {
+        std::copy(lastOutMono_.begin(), lastOutMono_.end(), renderRef_.begin());
+        renderAlign_.process(renderRef_.data(), n);
+        aec_->analyzeRender(renderRef_.data());
+    }
 
     outPeakHold_ = std::max(outPeak, outPeakHold_ * peakDecay_);
     meters_.outputPeakDb.store(linToDb(outPeakHold_), std::memory_order_relaxed);
@@ -204,10 +207,6 @@ void LiveProcessor::processFrame(const float *mic, float *out) noexcept {
     meters_.gateOpen.store(gate_.isOpen(), std::memory_order_relaxed);
     meters_.compGainReductionDb.store(comp_.gainReductionDb(), std::memory_order_relaxed);
     meters_.limiterGainDb.store(linToDb(limiter_.gain()), std::memory_order_relaxed);
-    meters_.pitchHz.store(autotune_.pitchHz(), std::memory_order_relaxed);
-    meters_.pitchNote.store(autotune_.note(), std::memory_order_relaxed);
-    meters_.pitchCents.store(autotune_.cents(), std::memory_order_relaxed);
-    meters_.tuneCorrection.store(autotune_.correctionSemis(), std::memory_order_relaxed);
     meters_.deEssDb.store(enhancer_.deEssDb(), std::memory_order_relaxed);
 }
 

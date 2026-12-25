@@ -2,8 +2,17 @@ package com.auravox.live.data
 
 import com.auravox.live.engine.LiveParam
 
-/** Musical scales of the autotune; ids match dsp/Scale.h. */
-enum class TuneScale { CHROMATIC, MAJOR, MINOR, HARMONIC_MINOR, PENTATONIC, BLUES, DORIAN, MIXOLYDIAN }
+/** One-tap echo characters; the amount stays where the user left it. */
+enum class EchoStyle(val timeMs: Float, val repeats: Float) {
+    SHORT(130f, 0.15f),
+    KARAOKE(280f, 0.35f),
+    LONG(480f, 0.5f)
+    ;
+
+    fun applyTo(s: LiveSettings) = s.copy(echoEnabled = true, echoTimeMs = timeMs, echoRepeats = repeats)
+
+    fun matches(s: LiveSettings) = s.echoEnabled && s.echoTimeMs == timeMs && s.echoRepeats == repeats
+}
 
 /** Which microphone the engine pins. A Bluetooth mic is never used (it forces the call profile). */
 enum class MicChoice { AUTO, BUILT_IN, EXTERNAL }
@@ -32,13 +41,11 @@ data class LiveSettings(
     val gateThresholdDb: Float = -50f,
     val compThresholdDb: Float = -20f,
     val compRatio: Float = 3f,
-    val tuneEnabled: Boolean = false,
-    val tuneAmount: Float = 0.6f,
-    val tuneKey: Int = 0,
-    val tuneScale: TuneScale = TuneScale.CHROMATIC,
-    val tuneSpeedMs: Float = 40f,
-    val voiceBody: Float = 0f,
-    val doubler: Float = 0f,
+    val voiceBody: Float = 0.3f,
+    val echoEnabled: Boolean = true,
+    val echoAmount: Float = 0.35f,
+    val echoTimeMs: Float = 280f,
+    val echoRepeats: Float = 0.35f,
     val micChoice: MicChoice = MicChoice.AUTO,
     val micMuted: Boolean = false
 ) {
@@ -54,11 +61,10 @@ data class LiveSettings(
         gateThresholdDb = gateThresholdDb.coerceIn(Ranges.GATE),
         compThresholdDb = compThresholdDb.coerceIn(Ranges.COMP_THRESHOLD),
         compRatio = compRatio.coerceIn(Ranges.COMP_RATIO),
-        tuneAmount = tuneAmount.coerceIn(Ranges.UNIT),
-        tuneKey = tuneKey.coerceIn(0, 11),
-        tuneSpeedMs = tuneSpeedMs.coerceIn(Ranges.TUNE_SPEED),
         voiceBody = voiceBody.coerceIn(Ranges.UNIT),
-        doubler = doubler.coerceIn(Ranges.UNIT)
+        echoAmount = echoAmount.coerceIn(Ranges.UNIT),
+        echoTimeMs = echoTimeMs.coerceIn(Ranges.ECHO_TIME),
+        echoRepeats = echoRepeats.coerceIn(Ranges.ECHO_REPEATS)
     )
 
     /** Engine parameters this configuration implies. */
@@ -78,12 +84,10 @@ data class LiveSettings(
             LiveParam.ECHO_CANCEL to s.echoCancel.asFloat(),
             LiveParam.NOISE_REDUCTION to s.noiseReduction.asFloat(),
             LiveParam.MIC_MUTED to s.micMuted.asFloat(),
-            LiveParam.TUNE_AMOUNT to if (s.tuneEnabled) s.tuneAmount else 0f,
-            LiveParam.TUNE_KEY to s.tuneKey.toFloat(),
-            LiveParam.TUNE_SCALE to s.tuneScale.ordinal.toFloat(),
-            LiveParam.TUNE_SPEED_MS to s.tuneSpeedMs,
             LiveParam.VOICE_BODY to s.voiceBody,
-            LiveParam.DOUBLER to s.doubler
+            LiveParam.ECHO_MIX to if (s.echoEnabled) s.echoAmount else 0f,
+            LiveParam.ECHO_TIME_MS to s.echoTimeMs,
+            LiveParam.ECHO_REPEATS to s.echoRepeats
         )
     }
 
@@ -109,7 +113,10 @@ data class LiveSettings(
         val COMP_THRESHOLD = -40f..0f
         val COMP_RATIO = 1f..10f
         val UNIT = 0f..1f
-        val TUNE_SPEED = 5f..200f
+
+        // Same limits as dsp/VocalEcho.h.
+        val ECHO_TIME = 80f..800f
+        val ECHO_REPEATS = 0f..0.75f
     }
 }
 

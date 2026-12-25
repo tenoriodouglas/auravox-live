@@ -1,8 +1,6 @@
 #include <algorithm>
 #include "TestHarness.h"
 #include "aec/EchoCanceller.h"
-#include "dsp/AutoTune.h"
-#include "dsp/PitchDetector.h"
 #include "dsp/VoiceEnhancer.h"
 #include "engine/LiveProcessor.h"
 
@@ -11,91 +9,6 @@ using test::fmt;
 
 static constexpr float kSr = 48000.0f;
 static constexpr int kFrame = 480;
-
-/** Steady harmonic tone (no vibrato), like a held sung note. */
-static std::vector<float> heldNote(float f0, int frames, float amp = 0.2f) {
-    std::vector<float> out((size_t) frames);
-    for (int i = 0; i < frames; ++i) {
-        float v = 0.0f;
-        for (int h = 1; h <= 8; ++h) v += std::sin(2.0f * (float) M_PI * f0 * h * i / kSr) / (float) h;
-        out[(size_t) i] = v * amp;
-    }
-    return out;
-}
-
-/** Median pitch of the last `seconds` of a signal. */
-static float measuredHz(const std::vector<float> &x, float seconds) {
-    PitchDetector det;
-    det.prepare((int) kSr);
-    std::vector<float> found;
-    const size_t start = x.size() - (size_t) (seconds * kSr);
-    for (size_t i = 0; i < x.size(); ++i) {
-        if (det.push(x[i]) && i >= start && det.voiced()) found.push_back(det.frequency());
-    }
-    if (found.empty()) return 0.0f;
-    std::sort(found.begin(), found.end());
-    return found[found.size() / 2];
-}
-
-static float cents(float a, float b) { return 1200.0f * std::log2(a / b); }
-
-static std::vector<float> runTune(const std::vector<float> &in, float amount, int key, ScaleType scale) {
-    AutoTune t;
-    t.prepare(kSr);
-    t.setAmount(amount);
-    t.setKey(key);
-    t.setScale((int) scale);
-    t.setSpeedMs(20.0f);
-    std::vector<float> out(in.size());
-    for (size_t i = 0; i < in.size(); ++i) out[i] = t.process(in[i]);
-    return out;
-}
-
-TEST_CASE(autotune_pulls_flat_note_into_tune) {
-    const float sung = 430.0f;  // 39 cents flat of A4
-    auto out = runTune(heldNote(sung, (int) kSr * 2), 1.0f, 0, ScaleType::Chromatic);
-    const float hz = measuredHz(out, 1.0f);
-    std::printf("    info: sung %.1f Hz -> %.1f Hz (%.1f cents from A4)\n", sung, hz, cents(hz, 440.0f));
-    EXPECT(std::fabs(cents(hz, 440.0f)) < 8.0f, fmt("output %.1f Hz", hz));
-}
-
-TEST_CASE(autotune_snaps_to_the_chosen_scale) {
-    // 290 Hz sits between C#4 and D4; C major has no C#, so it must land on D4 (293.7 Hz).
-    auto out = runTune(heldNote(290.0f, (int) kSr * 2), 1.0f, 0, ScaleType::Major);
-    const float hz = measuredHz(out, 1.0f);
-    EXPECT(std::fabs(cents(hz, 293.66f)) < 10.0f, fmt("output %.1f Hz", hz));
-}
-
-TEST_CASE(autotune_off_is_a_clean_delay) {
-    AutoTune t;
-    t.prepare(kSr);
-    t.setAmount(0.0f);
-    auto in = test::sungVowel(220.0f, kSr, (int) kSr, 0.2f);
-    const int lat = t.latencySamples();
-    double err = 0.0;
-    for (size_t i = 0; i < in.size(); ++i) {
-        const float y = t.process(in[i]);
-        if ((int) i >= lat) err = std::max(err, (double) std::fabs(y - in[i - (size_t) lat]));
-    }
-    EXPECT(err < 1e-5, fmt("max error %.2e", err));
-    EXPECT(lat * 1000.0f / kSr < 15.0f, fmt("latency %.1f ms", lat * 1000.0 / kSr));
-}
-
-TEST_CASE(autotune_reports_sung_note_and_never_allocates) {
-    AutoTune t;
-    t.prepare(kSr);
-    t.setAmount(0.7f);
-    auto in = heldNote(261.63f, (int) kSr);  // C4
-    long allocations;
-    {
-        test::AllocationScope scope;
-        for (float v : in) t.process(v);
-        allocations = scope.count();
-    }
-    EXPECT(allocations == 0, fmt("%.0f allocations", (double) allocations));
-    EXPECT(t.note() == 0, fmt("note %.0f", t.note()));
-    EXPECT(std::fabs(t.cents()) < 5.0f, fmt("cents %.1f", t.cents()));
-}
 
 TEST_CASE(enhancer_adds_body_and_harmonics_within_bounds) {
     auto in = test::sine(200.0f, kSr, (int) kSr, 0.3f);
@@ -146,27 +59,6 @@ TEST_CASE(enhancer_de_esses_loud_sibilance_only) {
     const float quiet = gainAt(0.003f), loud = gainAt(0.3f);
     std::printf("    info: sibilance gain %.1f dB quiet, %.1f dB loud\n", quiet, loud);
     EXPECT(loud < quiet - 4.0f, fmt("loud %.1f dB vs quiet %.1f dB", loud, quiet));
-}
-
-TEST_CASE(doubler_widens_voice_only_when_enabled) {
-    auto voice = test::sungVowel(220.0f, kSr, (int) kSr, 0.2f);
-    auto run = [&](float amount, double &corr) {
-        Doubler d;
-        d.prepare(kSr);
-        d.setAmount(amount);
-        double lr = 0.0, ll = 0.0, rr = 0.0;
-        for (size_t i = 0; i < voice.size(); ++i) {
-            float l = voice[i], r = voice[i];
-            d.process(voice[i], l, r);
-            if (i > voice.size() / 2) { lr += (double) l * r; ll += (double) l * l; rr += (double) r * r; }
-        }
-        corr = lr / std::sqrt(ll * rr);
-    };
-    double off = 0.0, on = 0.0;
-    run(0.0f, off);
-    run(1.0f, on);
-    EXPECT(off > 0.9999, fmt("bypass correlation %.4f", off));
-    EXPECT(on < 0.97, fmt("doubled correlation %.4f", on));
 }
 
 /**

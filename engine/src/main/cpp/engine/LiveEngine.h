@@ -54,6 +54,8 @@ public:
 
 private:
     static constexpr int kMaxBlockFrames = 4096;
+    static constexpr float kDirectCushionMs = 5.0f;   // phone, wired and USB outputs
+    static constexpr float kSharedCushionMs = 12.0f;  // mixed outputs such as Bluetooth
 
     bool startLocked();
     void stopLocked();
@@ -63,6 +65,8 @@ private:
     void closeStreams();
     void updateLatency();
     void adaptBufferSize();
+    /** Exclusive output: straight to the hardware. Bluetooth always goes through the mixer. */
+    bool directOutput() const { return exclusiveOutput_.load(std::memory_order_relaxed); }
 
     std::mutex lifecycle_;
     std::shared_ptr<oboe::AudioStream> input_, output_;

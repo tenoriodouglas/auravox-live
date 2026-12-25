@@ -32,10 +32,7 @@ enum TelemetrySlot {
     kTelRunning = 25,
     kTelExclusiveOutput = 26,
     kTelLowLatencyInput = 27,
-    kTelPitchHz = 28,
-    kTelPitchNote = 29,
-    kTelPitchCents = 30,
-    kTelTuneCorrection = 31,
+    // 28-31 belonged to the removed tuner.
     kTelCalibration = 32,
     kTelPinnedNotches = 33,
     kTelRecording = 34,

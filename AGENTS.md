@@ -15,7 +15,7 @@ Contexto para quem continua o desenvolvimento. Visão geral no [README](README.m
 
 - Nada no callback de áudio aloca, trava ou chama JNI. Os testes `AllocationScope` verificam isso — mantenha-os.
 - Ids em `LiveParams.h` / `Telemetry.h` espelhados em `LiveParam.kt` / `Telemetry.kt` (`NativeContractTest`).
-- Ordem: AEC antes do gate (ver arquitetura). Autotune depois da anti-microfonia (o detector vê a voz sem correção).
+- Ordem: AEC antes do gate (ver arquitetura). Sem autotune: removido a favor da qualidade de voz.
 - AEC3 desligado por padrão: sem a música no engine ele cancela a própria voz (`default_chain_keeps_the_voice_whole`).
 - Nunca descartar ou zerar amostras do microfone de forma seca: toda correção passa pelos fades do `CaptureSync`.
 - Pedidos de controle que não são parâmetros (calibração, limpar calibração) usam atômicos próprios, nunca o

@@ -1,8 +1,6 @@
 #pragma once
 
-#include <algorithm>
 #include <cmath>
-#include <vector>
 #include "Biquad.h"
 #include "Math.h"
 
@@ -103,73 +101,6 @@ private:
     float deEssThreshold_ = 0.06f;
     float sibEnv_ = 0.0f, deEssGain_ = 1.0f;
     float envAttack_ = 0.5f, envRelease_ = 0.01f;
-};
-
-/**
- * Voice doubler: two short, slowly modulated delays panned left/right. The modulation
- * detunes them by a few cents, which reads as a second take and widens the voice.
- */
-class Doubler {
-public:
-    void prepare(float sampleRate) {
-        sr_ = sampleRate;
-        size_ = 1;
-        while (size_ < (int) (0.05f * sampleRate)) size_ <<= 1;
-        buf_.assign((size_t) size_, 0.0f);
-        lfoInc_[0] = 2.0f * kPi * 0.31f / sampleRate;
-        lfoInc_[1] = 2.0f * kPi * 0.43f / sampleRate;
-        baseDelay_[0] = 0.013f * sampleRate;
-        baseDelay_[1] = 0.021f * sampleRate;
-        depth_ = 0.0012f * sampleRate;
-        hp_.highPass(sampleRate, 150.0f, 0.707f);
-        mix_.prepare(0.0f, 30.0f, sampleRate);
-        reset();
-    }
-
-    void reset() {
-        std::fill(buf_.begin(), buf_.end(), 0.0f);
-        write_ = 0;
-        phase_[0] = 0.0f;
-        phase_[1] = 1.7f;
-        hp_.reset();
-    }
-
-    void setAmount(float a) { mix_.set(0.5f * clampf(a, 0.0f, 1.0f)); }
-
-    /** Adds the doubled pair to the stereo bus. */
-    inline void process(float voice, float &l, float &r) noexcept {
-        buf_[(size_t) write_] = hp_.process(voice);
-        const float m = mix_.next();
-        if (m > 1e-4f) {
-            l += read(0) * m;
-            r += read(1) * m;
-        }
-        for (int v = 0; v < 2; ++v) {
-            phase_[v] += lfoInc_[v];
-            if (phase_[v] > 2.0f * kPi) phase_[v] -= 2.0f * kPi;
-        }
-        write_ = (write_ + 1) & (size_ - 1);
-    }
-
-private:
-    inline float read(int v) const noexcept {
-        const float d = baseDelay_[v] + depth_ * std::sin(phase_[v]);
-        float pos = (float) write_ - d;
-        if (pos < 0.0f) pos += (float) size_;
-        const int i0 = (int) pos;
-        const float frac = pos - (float) i0;
-        const float a = buf_[(size_t) (i0 & (size_ - 1))];
-        const float b = buf_[(size_t) ((i0 + 1) & (size_ - 1))];
-        return a + (b - a) * frac;
-    }
-
-    float sr_ = 48000.0f;
-    std::vector<float> buf_;
-    int size_ = 1, write_ = 0;
-    float phase_[2] = {0.0f, 0.0f}, lfoInc_[2] = {0.0f, 0.0f};
-    float baseDelay_[2] = {0.0f, 0.0f}, depth_ = 0.0f;
-    Biquad hp_;
-    Smoothed mix_;
 };
 
 }  // namespace av

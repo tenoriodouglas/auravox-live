@@ -69,7 +69,7 @@
     <string name="anti_feedback">Anti-feedback</string>
     <string name="anti_feedback_hint">Detects howling and places narrow notch filters</string>
     <string name="sensitivity">Sensitivity</string>
-    <string name="echo_cancel">Echo cancellation</string>
+    <string name="echo_cancel">Speaker echo cancellation</string>
     <string name="echo_cancel_hint">Leave off with Spotify: it can cut your own voice</string>
 
     <string name="section_tone">Tone</string>
@@ -133,34 +133,22 @@
     <string name="reset">Restore</string>
     <string name="cancel">Cancel</string>
 
+    <string name="section_echo">Echo</string>
+    <string name="echo_effect">Echo on the voice</string>
+    <string name="echo_effect_hint">Repeats step back while you sing and bloom in the pauses</string>
+    <string name="echo_amount">Amount</string>
+    <string name="echo_time">Time between repeats</string>
+    <string name="echo_repeats">Repeats</string>
+    <string name="echo_short">Short</string>
+    <string name="echo_karaoke">Karaoke</string>
+    <string name="echo_long">Long</string>
+
     <string name="section_voice">Voice</string>
     <string name="voice_body">Full voice</string>
     <string name="voice_body_hint">Warmth, presence and harmonics, with automatic de-essing</string>
     <string name="noise_reduction">Noise reduction (speech)</string>
     <string name="noise_reduction_hint">Lowers fans and room hum. Turn off to sing: it fades long notes</string>
     <string name="mic_clipping">Microphone distorting: move it a little away</string>
-    <string name="doubler">Voice doubling</string>
-    <string name="autotune">Pitch correction (autotune)</string>
-    <string name="autotune_hint">Pulls the voice to the nearest note of the chosen key</string>
-    <string name="tune_amount">Correction strength</string>
-    <string name="tune_speed">Correction speed</string>
-    <string name="tune_speed_robotic">%1$d ms (robotic)</string>
-    <string name="tune_speed_natural">%1$d ms (natural)</string>
-    <string name="tune_key">Key</string>
-    <string name="tune_scale">Scale</string>
-    <string name="tuner_reading">Singing %1$s %2$+d¢ · correction %3$+.0f¢</string>
-    <string name="tuner_idle">Sing to see the note</string>
-    <string-array name="scale_names">
-        <item>Chromatic</item>
-        <item>Major</item>
-        <item>Minor</item>
-        <item>Harmonic minor</item>
-        <item>Pentatonic</item>
-        <item>Blues</item>
-        <item>Dorian</item>
-        <item>Mixolydian</item>
-    </string-array>
-
     <string name="calibration">Room calibration</string>
     <string name="calibration_hint">Keep the room quiet: the gain rises for 10 s and the frequencies that would howl get filtered before the show.</string>
     <string name="calibrate">Calibrate room</string>
@@ -181,18 +169,4 @@
     <string name="mic_in_use">In use: %1$s</string>
     <string name="mic_hint">Bluetooth microphones are never used: they would switch the speaker to call quality.</string>
 
-    <string-array name="note_names" translatable="false">
-        <item>C</item>
-        <item>C♯</item>
-        <item>D</item>
-        <item>E♭</item>
-        <item>E</item>
-        <item>F</item>
-        <item>F♯</item>
-        <item>G</item>
-        <item>A♭</item>
-        <item>A</item>
-        <item>B♭</item>
-        <item>B</item>
-    </string-array>
 </resources>

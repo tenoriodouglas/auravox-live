@@ -120,6 +120,7 @@ fun LiveScreen(viewModel: LiveViewModel, requestPermissions: (() -> Unit) -> Uni
             item { FeedbackAlert(alertHz) }
             if (route.feedbackRisk && status == SessionStatus.Live) item { SpeakerWarning() }
             item { MetersCard(telemetry, settings, musicDucked) }
+            item { EchoCard(settings, viewModel::update) }
             item { SpotifyCard(spotifyConnection, spotifyPlayback, spotifyCover, viewModel) }
             item {
                 PresetsCard(
@@ -131,7 +132,7 @@ fun LiveScreen(viewModel: LiveViewModel, requestPermissions: (() -> Unit) -> Uni
                     viewModel::resetSettings
                 )
             }
-            item { VoiceCard(settings, telemetry, viewModel::update) }
+            item { VoiceCard(settings, viewModel::update) }
             item { MixCard(settings, viewModel::update) }
             item {
                 ProtectionCard(settings, telemetry, viewModel::update) {

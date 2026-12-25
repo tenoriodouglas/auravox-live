@@ -90,7 +90,8 @@ private:
     static constexpr float kMinHz = 150.0f;
     static constexpr float kMaxHz = 12000.0f;
     static constexpr float kFloorDb = -75.0f;       // ignore peaks below this power
-    static constexpr float kSaturationDb = -12.0f;  // above this, skip the harmonic test
+    static constexpr float kSaturationDb = -12.0f;  // above this a howl may be clipping
+    static constexpr float kLoudPhprDb = 14.0f;
 
     struct Candidate {
         float bin;
@@ -143,13 +144,15 @@ private:
             const float denom = a - 2.0f * b + g;
             const float bin = (float) k + (std::fabs(denom) > 1e-9f ? 0.5f * (a - g) / denom : 0.0f);
 
-            // Loud howls saturate the chain and grow their own harmonics, so the
-            // harmonic test only applies below the clipping region.
-            if (m < kSaturationDb) {
-                const float harmonic = std::max(magNear(bin * 2.0f), magNear(bin * 3.0f));
-                const float sub = bin * 0.5f >= 2.0f ? magNear(bin * 0.5f) : -140.0f;
-                if (m - std::max(harmonic, sub) < phprDb_) continue;
-            }
+            // Sung notes bring partners an octave up or below; howls do not. A loud howl
+            // clips the speaker and grows a third harmonic, but hardly a second one, so
+            // only that partner counts there: strong notes must not be mistaken for howls.
+            float partner = magNear(bin * 2.0f);
+            if (bin >= 4.0f) partner = std::max(partner, magNear(bin * 0.5f));
+            if (bin >= 6.0f) partner = std::max(partner, magNear(bin / 3.0f));
+            const bool loud = m >= kSaturationDb;
+            if (!loud) partner = std::max(partner, magNear(bin * 3.0f));
+            if (m - partner < (loud ? kLoudPhprDb : phprDb_)) continue;
 
             track(bin, m);
         }

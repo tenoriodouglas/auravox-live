@@ -34,8 +34,8 @@ o usa.
 ## Cadeia de áudio (por quadro de 10 ms)
 
 ```
-mic ─► passa-altas 75 Hz ─► AEC3 (opcional) ─► redução de ruído (opcional) ─► gate ─► anti-microfonia ─► autotune ─► voz encorpada ─► EQ ─► compressor ─► ganho voz
-         ▲                                                    └─► dobra, reverb ─► limiter ─► saída BT ─┬─► gravação
+mic ─► passa-altas 75 Hz ─► AEC3 (opcional) ─► redução de ruído (opcional) ─► gate ─► anti-microfonia ─► voz encorpada ─► EQ ─► compressor ─► ganho voz
+         ▲                                                    └─► eco, reverb ─► limiter ─► saída BT ─┬─► gravação
          └──── referência do AEC = saída do engine, alinhada ◄──────────────────────────────────────────┘
 Spotify ─► fluxo próprio do Android (abaixado por foco de áudio quando há voz) ─► saída BT
 ```
@@ -49,9 +49,8 @@ o que importa.
 | Decisão | Motivo |
 |---|---|
 | Callback de saída dirige tudo; entrada lida sem bloqueio | um único dono do tempo real |
-| `CaptureSync`: reamostrador que acompanha o relógio do microfone (até 0,4%), folga adaptativa, fades em falhas | mic e caixa têm relógios diferentes e o BT chama em blocos irregulares; FIFO simples pulava ou zerava amostras (estalos) |
+| `CaptureSync`: reamostrador que acompanha o relógio do microfone (até 0,1%), folga adaptativa, fades em falhas | mic e caixa têm relógios diferentes e o BT chama em blocos irregulares; FIFO simples pulava ou zerava amostras (estalos) |
 | Limiter com 1,5 ms de antecipação | o ganho já está em rampa quando o pico sai; cortar no próprio pico distorce |
-| PSOLA também leva o som sem nota em grãos | a troca vogal/consoante vira sobreposição, sem emenda (estalo) |
 | AEC3 desligado por padrão | com o Spotify fora do engine, a única referência é a própria voz: em simulação o AEC3 a derrubava até 30 dB |
 | Redução de ruído (WebRTC NS) só no preset Fala | derruba notas longas em ~13 dB |
 | Saída Exclusive → Shared; entrada LowLatency Exclusive → Shared → None | menor latência possível, com fallback que sempre abre |
@@ -66,7 +65,10 @@ o que importa.
 | `ErrorDisconnected` → reinício em thread separada; `AudioRouteMonitor` reinicia ao trocar rota | conexão/desconexão de BT sem travar o app |
 | Serviço foreground `microphone|mediaPlayback` | áudio continua com a tela bloqueada |
 | Microfone fixado por id (interno, USB ou com fio; nunca Bluetooth) | mic BT força o perfil de chamada (HFP, 8–16 kHz) e derruba a música |
-| Autotune YIN + PSOLA (portado do Auravox), nota com histerese, vibrato preservado | corrige o centro da nota sem soar robótico; ~12 ms de latência, dry atrasado igual para não haver comb |
+| `VocalEcho`: repetições alternadas E/D, filtradas, com recuo sob a voz; troca de tempo por crossfade | eco forte sem embolar a letra nem estalar |
+| Sem autotune nem dobra | custavam os maiores picos de CPU e ~12 ms, e degradavam a voz |
+| Anti-microfonia exige ausência de parceiro harmônico também em nível alto | notas fortes eram cortadas como se fossem microfonia |
+| Saída compartilhada (Bluetooth): 3 blocos de folga, 12 ms no microfone, sem captura exclusiva | o BT já atrasa 150 ms ou mais; robustez vale mais que alguns ms |
 | Voz encorpada: shelf 180 Hz, presença 3,2 kHz, harmônicos por saturação e de-esser | corpo e brilho sem realçar o "s" |
 | Calibração da sala (ring-out): +9 dB em 8 s, recua 3 dB a cada microfonia achada | notches "fixos" (até 5) antes do show; sobrevivem a reconexão BT |
 | Gravação do mix final via ring SPSC → AAC/M4A em thread própria | nada de I/O no callback; mesma mixagem que a caixa toca |
@@ -80,8 +82,8 @@ o que importa.
 
 - Testes nativos (`engine/src/test/cpp`, host, com e sem ASan/UBSan): notch, banco de notches, gate, compressor,
   limiter, EQ, VAD/ducking, FFT, resampler, detector de microfonia (tom crescente, vogais, ruído, malha fechada),
-  estimador de atraso, AEC3 com 250 ms de atraso (ERLE), autotune (afinação, escala, bypass limpo), voz encorpada,
-  de-esser, dobra, calibração em malha fechada (com e sem), gravação e **zero alocações** com tudo ligado.
+  estimador de atraso, AEC3 com 250 ms de atraso (ERLE), eco (tempo, decaimento, sem estalos), voz encorpada,
+  de-esser, calibração em malha fechada (com e sem), gravação e **zero alocações** com tudo ligado.
 - Testes JVM: configurações, presets/perfis, links do Spotify, posição extrapolada, retenção do ducking, escolha de
   microfone, rota de áudio,
   manifesto de atualização e contrato JNI (ids de parâmetros/telemetria iguais em C++ e Kotlin).

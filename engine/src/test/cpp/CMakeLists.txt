@@ -20,6 +20,7 @@ add_executable(live_dsp_tests
         PipelineTests.cpp
         VoiceTests.cpp
         CaptureTests.cpp
+        EchoTests.cpp
         ${ENGINE_SRC}/engine/LiveProcessor.cpp
         ${ENGINE_SRC}/aec/Aec3EchoCanceller.cpp
         ${ENGINE_SRC}/aec/WebRtcNoiseReducer.cpp)

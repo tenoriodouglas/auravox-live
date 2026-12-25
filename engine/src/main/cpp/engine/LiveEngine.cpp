@@ -57,7 +57,8 @@ bool LiveEngine::startLocked() {
 
     micBuf_.assign(kMaxBlockFrames, 0.0f);
     drainBuf_.assign((size_t) std::max(framesPerBurst_ * 8, 2048), 0.0f);
-    capture_.prepare((float) sampleRate_, framesPerBurst_, std::max(framesPerBurst_ * 16, kMaxBlockFrames * 2));
+    capture_.prepare((float) sampleRate_, framesPerBurst_, std::max(framesPerBurst_ * 16, kMaxBlockFrames * 2),
+                     directOutput() ? kDirectCushionMs : kSharedCushionMs);
     lastXRun_ = 0;
     pollFrames_ = latencyFrames_ = 0;
     primed_.store(false, std::memory_order_release);
@@ -100,7 +101,9 @@ bool LiveEngine::openOutput() {
             // The DSP runs in 10 ms frames, so one callback may carry a whole frame of work: keep
             // at least that much queued. adaptBufferSize grows it on underruns.
             const int32_t burst = output_->getFramesPerBurst();
-            output_->setBufferSizeInFrames(std::max(burst * 2, sampleRate_ / 100 + burst));
+            // Bluetooth already lags 150 ms or more, so there a safer cushion costs nothing audible.
+            const int32_t bursts = directOutput() ? 2 : 3;
+            output_->setBufferSizeInFrames(std::max(burst * bursts, sampleRate_ / 100 + burst));
             // Asks the CPU governor to keep up with the callback deadline (Android 12+).
             output_->setPerformanceHintEnabled(true);
             LOGI("output: device %d, %d Hz, burst %d, %s", output_->getDeviceId(), sampleRate_,
@@ -127,6 +130,7 @@ bool LiveEngine::openInputOn(int deviceId) {
         oboe::PerformanceMode performance;
         oboe::SharingMode sharing;
     };
+    const bool wantDirect = directOutput();
     static const Attempt kLadder[] = {
         {oboe::PerformanceMode::LowLatency, oboe::SharingMode::Exclusive},
         {oboe::PerformanceMode::LowLatency, oboe::SharingMode::Shared},
@@ -134,7 +138,8 @@ bool LiveEngine::openInputOn(int deviceId) {
     };
     // Bluetooth callbacks arrive in large steps; the capture buffer must hold more than one.
     const int32_t outputBurst = output_->getFramesPerBurst();
-    for (int i = 0; i < 3; ++i) {
+    // The exclusive path has the smallest capture buffer; it only pays off with a direct output.
+    for (int i = wantDirect ? 0 : 1; i < 3; ++i) {
         oboe::AudioStreamBuilder b;
         b.setDirection(oboe::Direction::Input)
             ->setPerformanceMode(kLadder[i].performance)

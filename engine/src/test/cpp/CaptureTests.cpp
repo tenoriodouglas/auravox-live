@@ -1,7 +1,6 @@
 #include <algorithm>
 #include "TestHarness.h"
 #include "core/CaptureSync.h"
-#include "dsp/AutoTune.h"
 #include "dsp/Dynamics.h"
 #include "engine/LiveProcessor.h"
 
@@ -38,6 +37,7 @@ struct ClockSim {
     std::vector<float> out;
     int misses = 0;
     int cushion = 0;
+    float lowPpm = 1e9f, highPpm = -1e9f;  // speed corrections after the first 10 s
     long allocations = 0;
 
     void run(int seconds) {
@@ -60,6 +60,10 @@ struct ClockSim {
                 captured += 96;
             }
             if (!sync.read(block.data(), burst)) ++misses;
+            if ((int64_t) k * burst > (int64_t) (10 * kSr)) {
+                lowPpm = std::min(lowPpm, sync.correctionPpm());
+                highPpm = std::max(highPpm, sync.correctionPpm());
+            }
             out.insert(out.end(), block.begin(), block.end());
         }
         allocations = scope.count();
@@ -87,6 +91,9 @@ TEST_CASE(capture_sync_adapts_to_uneven_bluetooth_callbacks) {
     const int late = clicks(s.out, 200.0f, 0.3f, (size_t) kSr * 5);
     std::printf("    info: %d miss(es) while learning, cushion %.1f ms\n", s.misses, s.cushion * 1000.0f / kSr);
     EXPECT(clicks(s.out, 200.0f, 0.3f, 4800) == 0, fmt("%.0f clicks", clicks(s.out, 200.0f, 0.3f, 4800)));
+    // 300 ppm is half a cent: far below what an ear can follow.
+    std::printf("    info: speed correction %.0f..%.0f ppm\n", s.lowPpm, s.highPpm);
+    EXPECT(s.highPpm - s.lowPpm < 300.0f, fmt("wavers %.0f ppm", s.highPpm - s.lowPpm));
     EXPECT(late == 0 && s.misses <= 3, fmt("%.0f misses", s.misses));
 }
 
@@ -117,36 +124,6 @@ TEST_CASE(capture_sync_keeps_treble) {
     }
     const float level = test::rmsDb(all.data() + 48000, 240000) - 20.0f * std::log10(0.3f / std::sqrt(2.0f));
     EXPECT(std::fabs(level) < 0.5f, fmt("12 kHz at %.2f dB", level));
-}
-
-/** Consonants switch the pitch tracker off and on; each switch used to splice the waveform. */
-TEST_CASE(autotune_does_not_click_between_vowels_and_consonants) {
-    PsolaShifter s;
-    s.prepare((int) kSr);
-    s.pitchRatio = 1.02f;
-    std::vector<float> out;
-    for (int i = 0; i < (int) kSr * 4; ++i) {
-        if (i % 9600 == 0) s.setPeriod((i / 9600) % 2 ? 0.0f : 240.0f);
-        out.push_back(s.process(0.3f * std::sin(2.0f * (float) M_PI * 200.0f * (float) i / kSr)));
-    }
-    EXPECT(clicks(out, 200.0f, 0.3f, 4800) == 0, fmt("%.0f clicks", clicks(out, 200.0f, 0.3f, 4800)));
-}
-
-/** The shifter must only use audio already recorded: silence before a note stays out of it. */
-TEST_CASE(autotune_keeps_a_steady_level) {
-    PsolaShifter s;
-    s.prepare((int) kSr);
-    s.pitchRatio = 1.001f;
-    s.setPeriod(kSr / 210.0f);
-    std::vector<float> out;
-    for (int i = 0; i < (int) kSr; ++i) out.push_back(s.process(0.3f * std::sin(2.0f * (float) M_PI * 210.0f * (float) i / kSr)));
-    float lo = 100.0f, hi = -100.0f;
-    for (int i = 2400; i + 960 < (int) kSr; i += 960) {
-        const float db = test::rmsDb(out.data() + i, 960);
-        lo = std::min(lo, db);
-        hi = std::max(hi, db);
-    }
-    EXPECT(hi - lo < 1.0f, fmt("level moves %.2f dB", hi - lo));
 }
 
 TEST_CASE(limiter_ramps_before_the_peak) {

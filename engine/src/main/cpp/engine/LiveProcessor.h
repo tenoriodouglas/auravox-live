@@ -10,12 +10,12 @@
 #include "../core/FrameAdapter.h"
 #include "../core/LiveParams.h"
 #include "../core/RecordTap.h"
-#include "../dsp/AutoTune.h"
 #include "../dsp/Dynamics.h"
 #include "../dsp/FeedbackSuppressor.h"
 #include "../dsp/Reverb.h"
 #include "../dsp/ThreeBandEq.h"
 #include "../dsp/Vad.h"
+#include "../dsp/VocalEcho.h"
 #include "../dsp/VoiceEnhancer.h"
 #include "MusicSource.h"
 
@@ -31,10 +31,6 @@ struct LiveMeters {
     std::atomic<float> echoDelayMs{-1.0f};
     std::atomic<float> echoErleDb{-1.0f};
     std::atomic<float> limiterGainDb{0.0f};
-    std::atomic<float> pitchHz{0.0f};
-    std::atomic<int> pitchNote{-1};
-    std::atomic<float> pitchCents{0.0f};
-    std::atomic<float> tuneCorrection{0.0f};
     std::atomic<float> calibration{-1.0f};
     std::atomic<float> deEssDb{0.0f};
     std::atomic<bool> voiceActive{false};
@@ -45,9 +41,9 @@ struct LiveMeters {
  * The Auravox Live DSP graph, independent of Oboe so it runs in host tests.
  *
  * Per 10 ms frame:
- *   mic -> rumble filter -> AEC3 -> noise reduction -> gate -> anti-feedback -> autotune -> enhancer -> EQ -> compressor -> voice gain
+ *   mic -> rumble filter -> AEC3 -> noise reduction -> gate -> anti-feedback -> enhancer -> EQ -> compressor -> voice gain
  *   music (resampled) x ducking (VAD on voice)
- *   voice + doubler + reverb + music -> master -> limiter -> out (-> recorder)
+ *   voice + echo + reverb + music -> master -> limiter -> out (-> recorder)
  *   out (mono) -> pre-alignment delay -> AEC3 render reference
  *
  * The AEC runs first because it models a linear echo path; a gate in front of it
@@ -73,9 +69,9 @@ public:
     int sampleRate() const { return sampleRate_; }
     int frameSize() const { return frame_; }
     int echoBackend() const { return aec_ ? aec_->backend() : 0; }
-    /** Frame adapter plus the autotune look-behind and the limiter look-ahead. */
+    /** Frame adapter plus the limiter look-ahead. */
     float processingLatencyMs() const {
-        return 1000.0f * (float) (frame_ + autotune_.latencySamples() + limiter_.latencySamples()) / (float) sampleRate_;
+        return 1000.0f * (float) (frame_ + limiter_.latencySamples()) / (float) sampleRate_;
     }
 
     /**
@@ -132,9 +128,8 @@ private:
 
     NoiseGate gate_;
     FeedbackSuppressor feedback_;
-    AutoTune autotune_;
     VoiceEnhancer enhancer_;
-    Doubler doubler_;
+    VocalEcho vocalEcho_;
     ThreeBandEq eq_;
     Compressor comp_;
     VoiceActivityDetector vad_;

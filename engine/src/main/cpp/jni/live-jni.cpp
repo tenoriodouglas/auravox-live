@@ -51,7 +51,7 @@ JNIEXPORT void JNICALL JNI_FN(nativeSnapshot)(JNIEnv *env, jobject, jfloatArray 
     const auto &music = p.music();
     const auto r = std::memory_order_relaxed;
 
-    jfloat v[av::kTelCount];
+    jfloat v[av::kTelCount] = {};
     v[av::kTelMicPeakDb] = m.micPeakDb.load(r);
     v[av::kTelMicRmsDb] = m.micRmsDb.load(r);
     v[av::kTelOutputPeakDb] = m.outputPeakDb.load(r);
@@ -80,10 +80,6 @@ JNIEXPORT void JNICALL JNI_FN(nativeSnapshot)(JNIEnv *env, jobject, jfloatArray 
     v[av::kTelRunning] = e.isRunning() ? 1.0f : 0.0f;
     v[av::kTelExclusiveOutput] = e.exclusiveOutput() ? 1.0f : 0.0f;
     v[av::kTelLowLatencyInput] = e.lowLatencyInput() ? 1.0f : 0.0f;
-    v[av::kTelPitchHz] = m.pitchHz.load(r);
-    v[av::kTelPitchNote] = (float) m.pitchNote.load(r);
-    v[av::kTelPitchCents] = m.pitchCents.load(r);
-    v[av::kTelTuneCorrection] = m.tuneCorrection.load(r);
     v[av::kTelCalibration] = m.calibration.load(r);
     v[av::kTelPinnedNotches] = (float) p.feedback().pinnedNotches();
     v[av::kTelRecording] = p.recorder().enabled() ? 1.0f : 0.0f;

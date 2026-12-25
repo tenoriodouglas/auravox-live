@@ -24,12 +24,13 @@ public:
             left_.allpasses[i].resize((int) ((float) kAllpass[i] * scale));
             right_.allpasses[i].resize((int) ((float) kAllpass[i] * scale) + 11);
         }
+        mix_.prepare(0.0f, 40.0f, sampleRate);
     }
 
-    float mix = 0.0f;
+    void setMix(float m) { mix_.set(clampf(m, 0.0f, 1.0f)); }
 
     inline void process(float x, float &l, float &r) noexcept {
-        if (mix <= 0.001f) return;
+        const float mix = mix_.next();
         const float in = x * 0.03f;
         l += left_.process(in) * mix;
         r += right_.process(in) * mix;
@@ -88,6 +89,7 @@ private:
     };
 
     Side left_, right_;
+    Smoothed mix_;
 };
 
 }  // namespace av

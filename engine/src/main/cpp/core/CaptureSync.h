@@ -13,7 +13,7 @@ namespace av {
  *
  * The two devices never run at exactly the same rate and Bluetooth callbacks are uneven, so
  * a plain FIFO slowly over- or underflows and every correction is an audible click. Here:
- *   - a windowed-sinc resampler nudges the read speed (at most 0.4%) to hold the cushion
+ *   - a windowed-sinc resampler nudges the read speed (at most 0.1%, inaudible) to hold the cushion
  *   - the cushion grows by what was missing whenever it proved too small
  *   - a real shortage fades out and back in, and a large backlog is skipped with a crossfade
  *
@@ -21,19 +21,20 @@ namespace av {
  */
 class CaptureSync {
 public:
-    void prepare(float sampleRate, int inputBurst, int capacityFrames) {
+    void prepare(float sampleRate, int inputBurst, int capacityFrames, float minCushionMs = 4.0f) {
         sr_ = sampleRate;
         burst_ = std::max(inputBurst, 1);
         fadeLen_ = std::max((int) (0.005f * sr_), 8);
         maxCushion_ = std::max((int) (0.060f * sr_), burst_ * 2);
         jumpThreshold_ = (int) (0.030f * sr_);
-        windowFrames_ = (int) (0.25f * sr_);
+        windowFrames_ = (int) (0.5f * sr_);
+        deadband_ = (int) (0.001f * sr_);
         int size = 1;
         while (size < capacityFrames + maxCushion_ + fadeLen_ * 2) size <<= 1;
         buf_.assign((size_t) size, 0.0f);
         mask_ = size - 1;
         buildKernel();
-        cushion_ = std::max(burst_ * 2, (int) (0.004f * sr_));
+        cushion_ = std::max(burst_ * 2, (int) (minCushionMs * 0.001f * sr_));
         reset();
     }
 
@@ -43,6 +44,7 @@ public:
         write_ = read_ = kHalf;
         frac_ = 0.0;
         step_ = 1.0;
+        drift_ = 0.0;
         primed_ = false;
         fadeIn_ = concealLeft_ = jumpLeft_ = jump_ = 0;
         startWindow();
@@ -63,7 +65,6 @@ public:
             // Start on the freshest audio that still leaves the cushion.
             read_ = write_ - (frames + cushion_ + kHalf + 2);
             frac_ = 0.0;
-            step_ = 1.0;
             primed_ = true;
             fadeIn_ = 0;
             startWindow();
@@ -94,7 +95,7 @@ public:
             if (concealLeft_ > 0) {
                 // Mirror of the last audio: continues level and slope while fading out.
                 const int k = fadeLen_ - concealLeft_ + 2;
-                y += (2.0f * concealLast_ - buf_[(size_t) ((concealPos_ - k) & mask_)] * concealGain_) *
+                y += (2.0f * concealLast_ - interpolate(concealPos_ - k, concealFrac_) * concealGain_) *
                      smooth((float) concealLeft_ / (float) fadeLen_);
                 --concealLeft_;
             }
@@ -112,7 +113,8 @@ public:
 
 private:
     static constexpr int kTaps = 16, kHalf = kTaps / 2, kPhases = 256;
-    static constexpr double kMaxCorrection = 0.004;
+    static constexpr double kMaxCorrection = 0.001;
+    static constexpr double kSteerSeconds = 6.0;  // time constant for removing an excess
 
     static inline float smooth(float t) noexcept { return t * t * (3.0f - 2.0f * t); }
 
@@ -158,9 +160,12 @@ private:
             read_ += excess;
             jump_ = excess;
             jumpLeft_ = fadeLen_;
-            step_ = 1.0;
         } else {
-            step_ = 1.0 + std::clamp((double) excess / sr_, -kMaxCorrection, kMaxCorrection);
+            // Slow and averaged: following every uneven callback would make the pitch waver.
+            const int e = std::abs(excess) <= deadband_ ? 0 : excess;
+            const double wanted = std::clamp(e / (sr_ * kSteerSeconds) + drift_, -kMaxCorrection, kMaxCorrection);
+            drift_ = std::clamp(drift_ + 0.02 * e / (sr_ * kSteerSeconds), -kMaxCorrection, kMaxCorrection);
+            step_ += (1.0 + wanted - step_) * 0.3;
         }
         startWindow();
     }
@@ -169,6 +174,7 @@ private:
         primed_ = false;
         concealLast_ = last_;
         concealPos_ = read_;
+        concealFrac_ = frac_;
         concealGain_ = smooth(std::min(1.0f, (float) fadeIn_ / (float) fadeLen_));
         concealLeft_ = fadeLen_;
         jumpLeft_ = jump_ = 0;
@@ -177,11 +183,12 @@ private:
 
     float sr_ = 48000.0f;
     int burst_ = 96, cushion_ = 192, maxCushion_ = 2880, jumpThreshold_ = 1440;
-    int fadeLen_ = 240, windowFrames_ = 12000, windowLeft_ = 0, windowMin_ = 0;
+    int fadeLen_ = 240, deadband_ = 48, windowFrames_ = 24000, windowLeft_ = 0, windowMin_ = 0;
     std::vector<float> buf_, kernel_;
     int mask_ = 0;
     int64_t write_ = 0, read_ = 0, concealPos_ = 0;
-    double frac_ = 0.0, step_ = 1.0;
+    double frac_ = 0.0, concealFrac_ = 0.0, step_ = 1.0;
+    double drift_ = 0.0;  // learned clock difference
     bool primed_ = false;
     int fadeIn_ = 0, concealLeft_ = 0, jumpLeft_ = 0, jump_ = 0;
     float last_ = 0.0f, concealLast_ = 0.0f, concealGain_ = 1.0f;

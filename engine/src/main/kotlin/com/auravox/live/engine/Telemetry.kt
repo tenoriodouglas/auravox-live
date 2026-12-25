@@ -31,13 +31,6 @@ data class Telemetry(
     val running: Boolean = false,
     val exclusiveOutput: Boolean = false,
     val lowLatencyInput: Boolean = false,
-    /** Sung pitch, 0 when unvoiced. */
-    val pitchHz: Float = 0f,
-    /** Pitch class of the sung note (0 = C), -1 when unvoiced. */
-    val pitchNote: Int = -1,
-    val pitchCents: Float = 0f,
-    /** Semitones the autotune is moving the voice by. */
-    val tuneCorrection: Float = 0f,
     /** Room calibration progress 0..1, negative when idle. */
     val calibration: Float = -1f,
     val pinnedNotches: Int = 0,
@@ -91,10 +84,6 @@ data class Telemetry(
         const val RUNNING = 25
         const val EXCLUSIVE_OUTPUT = 26
         const val LOW_LATENCY_INPUT = 27
-        const val PITCH_HZ = 28
-        const val PITCH_NOTE = 29
-        const val PITCH_CENTS = 30
-        const val TUNE_CORRECTION = 31
         const val CALIBRATION = 32
         const val PINNED_NOTCHES = 33
         const val RECORDING = 34
@@ -134,10 +123,6 @@ data class Telemetry(
                 running = v[RUNNING] > 0.5f,
                 exclusiveOutput = v[EXCLUSIVE_OUTPUT] > 0.5f,
                 lowLatencyInput = v[LOW_LATENCY_INPUT] > 0.5f,
-                pitchHz = v[PITCH_HZ],
-                pitchNote = v[PITCH_NOTE].toInt(),
-                pitchCents = v[PITCH_CENTS],
-                tuneCorrection = v[TUNE_CORRECTION],
                 calibration = v[CALIBRATION],
                 pinnedNotches = v[PINNED_NOTCHES].toInt(),
                 recording = v[RECORDING] > 0.5f,

@@ -15,8 +15,8 @@ class LiveSettingsTest {
             LiveParam.VOICE_GAIN_DB, LiveParam.ANTI_FEEDBACK, LiveParam.FEEDBACK_SENSITIVITY, LiveParam.EQ_LOW_DB,
             LiveParam.EQ_MID_DB, LiveParam.EQ_HIGH_DB, LiveParam.REVERB_MIX, LiveParam.GATE_THRESHOLD_DB,
             LiveParam.ECHO_CANCEL, LiveParam.NOISE_REDUCTION,
-            LiveParam.MIC_MUTED, LiveParam.COMP_THRESHOLD_DB, LiveParam.COMP_RATIO, LiveParam.TUNE_AMOUNT,
-            LiveParam.TUNE_KEY, LiveParam.TUNE_SCALE, LiveParam.TUNE_SPEED_MS, LiveParam.VOICE_BODY, LiveParam.DOUBLER
+            LiveParam.MIC_MUTED, LiveParam.COMP_THRESHOLD_DB, LiveParam.COMP_RATIO, LiveParam.VOICE_BODY,
+            LiveParam.ECHO_MIX, LiveParam.ECHO_TIME_MS, LiveParam.ECHO_REPEATS
         )
         assertEquals(expected, ids.toSet())
     }
@@ -40,25 +40,26 @@ class LiveSettingsTest {
     }
 
     @Test
-    fun autotuneIsSilentWhenDisabled() {
-        val off = LiveSettings(tuneEnabled = false, tuneAmount = 0.9f).toEngineParams().toMap()
-        assertEquals(0f, off[LiveParam.TUNE_AMOUNT])
-        val on = LiveSettings(tuneEnabled = true, tuneAmount = 0.9f, tuneScale = TuneScale.MINOR).toEngineParams().toMap()
-        assertEquals(0.9f, on[LiveParam.TUNE_AMOUNT])
-        assertEquals(TuneScale.MINOR.ordinal.toFloat(), on[LiveParam.TUNE_SCALE])
+    fun echoIsSilentWhenDisabledAndStylesKeepTheAmount() {
+        assertEquals(0f, LiveSettings(echoEnabled = false, echoAmount = 0.9f).toEngineParams().toMap()[LiveParam.ECHO_MIX])
+        val styled = EchoStyle.LONG.applyTo(LiveSettings(echoEnabled = false, echoAmount = 0.9f))
+        val params = styled.toEngineParams().toMap()
+        assertEquals(0.9f, params[LiveParam.ECHO_MIX])
+        assertEquals(480f, params[LiveParam.ECHO_TIME_MS])
+        assertEquals(listOf(EchoStyle.LONG), EchoStyle.entries.filter { it.matches(styled) })
     }
 
     @Test
     fun codecRoundTripsNewFieldsAndFallsBackOnUnknownEnums() {
         val original =
             LiveSettings(
-                tuneEnabled = true,
-                tuneScale = TuneScale.DORIAN,
+                echoAmount = 0.7f,
+                echoTimeMs = 600f,
                 micChoice = MicChoice.BUILT_IN,
-                doubler = 0.3f
+                echoRepeats = 0.1f
             )
         assertEquals(original, SettingsCodec.decode(SettingsCodec.encode(original)))
-        assertEquals(LiveSettings(), SettingsCodec.decode("""{"tuneScale":"LYDIAN","micChoice":"BLUETOOTH"}"""))
+        assertEquals(LiveSettings(), SettingsCodec.decode("""{"tuneEnabled":true,"doubler":1,"micChoice":"BLUETOOTH"}"""))
     }
 
     @Test

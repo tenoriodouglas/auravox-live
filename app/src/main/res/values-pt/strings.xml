@@ -67,7 +67,7 @@
     <string name="anti_feedback">Anti-microfonia</string>
     <string name="anti_feedback_hint">Detecta apitos e aplica filtros notch estreitos</string>
     <string name="sensitivity">Sensibilidade</string>
-    <string name="echo_cancel">Cancelamento de eco</string>
+    <string name="echo_cancel">Cancelar o som da caixa no microfone</string>
     <string name="echo_cancel_hint">Deixe desligado com o Spotify: pode cortar a sua própria voz</string>
 
     <string name="section_tone">Timbre</string>
@@ -133,34 +133,22 @@
     <string name="reset">Restaurar</string>
     <string name="cancel">Cancelar</string>
 
+    <string name="section_echo">Eco</string>
+    <string name="echo_effect">Eco na voz</string>
+    <string name="echo_effect_hint">As repetições recuam enquanto você canta e aparecem nas pausas</string>
+    <string name="echo_amount">Intensidade</string>
+    <string name="echo_time">Tempo entre repetições</string>
+    <string name="echo_repeats">Repetições</string>
+    <string name="echo_short">Curto</string>
+    <string name="echo_karaoke">Karaokê</string>
+    <string name="echo_long">Longo</string>
+
     <string name="section_voice">Voz</string>
     <string name="voice_body">Voz encorpada</string>
     <string name="voice_body_hint">Calor, presença e harmônicos, com de-esser automático</string>
     <string name="noise_reduction">Redução de ruído (para fala)</string>
     <string name="noise_reduction_hint">Diminui ventilador e zumbido. Desligue para cantar: ela apaga notas longas</string>
     <string name="mic_clipping">Microfone saturando: afaste um pouco</string>
-    <string name="doubler">Dobra de voz</string>
-    <string name="autotune">Afinação automática (autotune)</string>
-    <string name="autotune_hint">Puxa a voz para a nota mais próxima do tom escolhido</string>
-    <string name="tune_amount">Intensidade da correção</string>
-    <string name="tune_speed">Velocidade da correção</string>
-    <string name="tune_speed_robotic">%1$d ms (robótico)</string>
-    <string name="tune_speed_natural">%1$d ms (natural)</string>
-    <string name="tune_key">Tom</string>
-    <string name="tune_scale">Escala</string>
-    <string name="tuner_reading">Cantando %1$s %2$+d¢ · correção %3$+.0f¢</string>
-    <string name="tuner_idle">Cante para ver a nota</string>
-    <string-array name="scale_names">
-        <item>Cromática</item>
-        <item>Maior</item>
-        <item>Menor</item>
-        <item>Menor harmônica</item>
-        <item>Pentatônica</item>
-        <item>Blues</item>
-        <item>Dórico</item>
-        <item>Mixolídio</item>
-    </string-array>
-
     <string name="calibration">Calibração da sala</string>
     <string name="calibration_hint">Deixe o ambiente em silêncio: o ganho sobe por 10 s e as frequências que microfonariam são filtradas antes do show.</string>
     <string name="calibrate">Calibrar sala</string>
