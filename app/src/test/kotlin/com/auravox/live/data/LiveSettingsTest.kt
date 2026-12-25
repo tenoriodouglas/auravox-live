@@ -14,7 +14,8 @@ class LiveSettingsTest {
         val expected = setOf(
             LiveParam.VOICE_GAIN_DB, LiveParam.ANTI_FEEDBACK, LiveParam.FEEDBACK_SENSITIVITY, LiveParam.EQ_LOW_DB,
             LiveParam.EQ_MID_DB, LiveParam.EQ_HIGH_DB, LiveParam.REVERB_MIX, LiveParam.GATE_THRESHOLD_DB,
-            LiveParam.ECHO_CANCEL, LiveParam.MIC_MUTED, LiveParam.COMP_THRESHOLD_DB, LiveParam.COMP_RATIO, LiveParam.TUNE_AMOUNT,
+            LiveParam.ECHO_CANCEL, LiveParam.NOISE_REDUCTION,
+            LiveParam.MIC_MUTED, LiveParam.COMP_THRESHOLD_DB, LiveParam.COMP_RATIO, LiveParam.TUNE_AMOUNT,
             LiveParam.TUNE_KEY, LiveParam.TUNE_SCALE, LiveParam.TUNE_SPEED_MS, LiveParam.VOICE_BODY, LiveParam.DOUBLER
         )
         assertEquals(expected, ids.toSet())
@@ -58,6 +59,13 @@ class LiveSettingsTest {
             )
         assertEquals(original, SettingsCodec.decode(SettingsCodec.encode(original)))
         assertEquals(LiveSettings(), SettingsCodec.decode("""{"tuneScale":"LYDIAN","micChoice":"BLUETOOTH"}"""))
+    }
+
+    @Test
+    fun echoCancellationSavedByOldVersionsIsTurnedOff() {
+        assertFalse(SettingsCodec.decode("""{"echoCancel":true}""")!!.echoCancel)
+        val chosen = LiveSettings(echoCancel = true)
+        assertEquals(chosen, SettingsCodec.decode(SettingsCodec.encode(chosen)))
     }
 
     @Test

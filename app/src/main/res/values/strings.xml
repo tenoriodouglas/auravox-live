@@ -55,7 +55,7 @@
     <string name="spotify_library_title">Spotify library</string>
     <string name="spotify_library_empty">Nothing here.</string>
     <string name="spotify_share_hint">Tip: in Spotify, Share → Auravox Live plays the song, album or playlist here.</string>
-    <string name="spotify_echo_hint">Spotify plays outside the app, so echo cancellation cannot remove it from the mic: sing close to the mic and keep it away from the speaker.</string>
+    <string name="spotify_echo_hint">Spotify also reaches the microphone through the speaker: sing close to the mic and keep it away from the speaker.</string>
     <string name="spotify_link_invalid">This is not a Spotify song, album or playlist link.</string>
 
     <string name="section_mix">Mix</string>
@@ -70,7 +70,7 @@
     <string name="anti_feedback_hint">Detects howling and places narrow notch filters</string>
     <string name="sensitivity">Sensitivity</string>
     <string name="echo_cancel">Echo cancellation</string>
-    <string name="echo_cancel_hint">Removes the speaker\'s sound picked up by the microphone</string>
+    <string name="echo_cancel_hint">Leave off with Spotify: it can cut your own voice</string>
 
     <string name="section_tone">Tone</string>
     <string name="eq_low">Bass</string>
@@ -136,6 +136,9 @@
     <string name="section_voice">Voice</string>
     <string name="voice_body">Full voice</string>
     <string name="voice_body_hint">Warmth, presence and harmonics, with automatic de-essing</string>
+    <string name="noise_reduction">Noise reduction (speech)</string>
+    <string name="noise_reduction_hint">Lowers fans and room hum. Turn off to sing: it fades long notes</string>
+    <string name="mic_clipping">Microphone distorting: move it a little away</string>
     <string name="doubler">Voice doubling</string>
     <string name="autotune">Pitch correction (autotune)</string>
     <string name="autotune_hint">Pulls the voice to the nearest note of the chosen key</string>

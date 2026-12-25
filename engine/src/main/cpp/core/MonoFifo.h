@@ -50,45 +50,4 @@ private:
     int64_t write_ = 0, read_ = 0;
 };
 
-/**
- * Capture cushion policy (from the Auravox engine): a block is either fully
- * continuous audio or refused; the cushion grows by one burst whenever it proved
- * too small, capped so a broken device cannot add latency forever.
- */
-struct FifoPolicy {
-    int burst = 1;
-    int cushion = 1;
-    int maxCushion = 4;
-    bool primed = false;
-
-    void configure(int burstFrames, int maxBursts = 4) {
-        burst = std::max(burstFrames, 1);
-        cushion = burst;
-        maxCushion = burst * maxBursts;
-        primed = false;
-    }
-
-    void reset() { primed = false; }
-
-    void trim(MonoFifo &fifo, int frames) noexcept {
-        const int maxFill = frames + cushion * 3;
-        if (fifo.available() > maxFill) fifo.skip(fifo.available() - maxFill);
-    }
-
-    bool serve(MonoFifo &fifo, float *dst, int frames) noexcept {
-        if (!primed) {
-            if (fifo.available() < frames + cushion) {
-                std::fill(dst, dst + frames, 0.0f);
-                return false;
-            }
-            primed = true;
-        }
-        if (fifo.read(dst, frames)) return true;
-        std::fill(dst, dst + frames, 0.0f);
-        primed = false;
-        if (cushion + burst <= maxCushion) cushion += burst;
-        return false;
-    }
-};
-
 }  // namespace av

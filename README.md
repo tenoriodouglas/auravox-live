@@ -6,7 +6,8 @@ evita microfonia.
 - Voz em tempo real (Oboe/AAudio, baixa latência).
 - Música pelo Spotify (App Remote SDK): tocar/pausar, pular, aleatório, repetir, busca na posição, capa, biblioteca e
   "Compartilhar → Auravox Live" a partir do Spotify. Requer o app do Spotify instalado (Premium para escolher faixas).
-- Anti-microfonia: detecção por FFT + até 8 notches dinâmicos, AEC3 (WebRTC) com compensação do atraso do BT.
+- Anti-microfonia: detecção por FFT + até 8 notches dinâmicos; AEC3 (WebRTC) opcional, desligado por padrão.
+- Captação sem estalos: microfone sincronizado ao relógio da caixa, passa-altas, redução de ruído para fala.
 - Calibração da sala antes do show: acha e trava as frequências que microfonariam.
 - Voz: autotune (tom, escala, intensidade, velocidade), voz encorpada (calor, presença, harmônicos, de-esser) e dobra.
 - Gate, compressor, limiter, EQ (graves/médios/agudos), reverb leve; o Spotify abaixa quando você canta/fala.

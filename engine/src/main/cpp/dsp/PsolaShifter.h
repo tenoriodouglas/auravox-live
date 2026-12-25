@@ -46,11 +46,12 @@ public:
         input_.assign((size_t) size, 0.0f);
         accum_.assign((size_t) size, 0.0f);
 
-        // Hann table addressed by normalized grain position
+        // Rising half of a Hann window, addressed 0 (edge) to 1 (centre)
         hann_.resize(kWindowTable + 1);
         for (int i = 0; i <= kWindowTable; ++i) {
-            hann_[i] = 0.5f - 0.5f * std::cos(2.0f * kPi * i / kWindowTable);
+            hann_[i] = 0.5f - 0.5f * std::cos(kPi * i / kWindowTable);
         }
+        unvoicedSpacing_ = std::floor(0.004 * sampleRate);
         reset();
     }
 
@@ -69,10 +70,8 @@ public:
     inline float process(float x) noexcept {
         input_[(int) (t_ & mask_)] = x;
 
-        const bool active = period_ > 1.0f &&
-                            (pitchRatio != 1.0f || formantRatio != 1.0f);
-
-        if (active) {
+        const bool voiced = period_ > 1.0f;
+        if (voiced) {
             // Analysis clock: steps one pitch period at a time through the input
             if ((double) t_ >= nextMark_) {
                 markPos_ = nextMark_;
@@ -83,33 +82,26 @@ public:
                 markPos_ = (double) t_;
                 nextMark_ = (double) t_ + (double) period_;
             }
+        }
 
-            // Synthesis clock: fires faster or slower than the analysis clock.
-            // Spacing is kept fractional; rounding it to an integer makes the
-            // overlap-add ripple beat against the period and breeds subharmonics.
-            if ((double) t_ >= nextSynth_) {
-                double spacing = (double) period_ / (double) pitchRatio;
-                if (spacing < 2.0) spacing = 2.0;
-
-                // Grain half-length follows the synthesis spacing, not the
-                // analysis period, so the overlap stays at 50% whichever way
-                // the pitch moves. Sizing grains by the input period instead
-                // stacks four copies of the same grain when shifting up, and
-                // the odd harmonics comb out: an octave up then comes back
-                // only 3 dB above the note it was supposed to leave behind.
-                double half = spacing;
-                if (half > (double) maxPeriod_) half = (double) maxPeriod_;
-
-                emitGrain(markPos_, nextSynth_, half, (float) (spacing / half));
-                nextSynth_ += spacing;
-                if (nextSynth_ < (double) t_) nextSynth_ = (double) t_ + spacing;
+        // Synthesis clock. Unvoiced audio also travels in grains (copied in place, so they
+        // rebuild the input exactly): switching between the two is then an ordinary grain
+        // overlap instead of a splice, which clicked on every consonant.
+        if ((double) t_ >= nextSynth_) {
+            double spacing = unvoicedSpacing_, source;
+            if (voiced) {
+                spacing = clampSpacing((double) period_ / (double) pitchRatio);
+                // The grain reads `spacing` past its centre; step back whole periods until
+                // all of it has already been recorded.
+                source = markPos_;
+                const double newest = (double) t_ - spacing * (double) std::fmax(formantRatio, 1.0f) - 1.0;
+                if (source > newest) source -= std::ceil((source - newest) / period_) * (double) period_;
+            } else {
+                source = nextSynth_ - spacing - 1.0;
             }
-        } else {
-            // Unvoiced or bypassed: dry signal straight into the accumulator
-            accum_[(int) (t_ & mask_)] += x;
-            nextSynth_ = (double) t_;
-            nextMark_ = (double) t_;
-            markPos_ = (double) t_;
+            emitGrain(source, nextSynth_, prevSpacing_, spacing);
+            prevSpacing_ = spacing;
+            nextSynth_ += spacing;
         }
 
         // Output trails the placement point by one worst-case period, so every
@@ -130,50 +122,34 @@ public:
         nextSynth_ = (double) t_;
         markPos_ = (double) t_;
         period_ = 0.0f;
+        prevSpacing_ = unvoicedSpacing_;
     }
 
 private:
-    static constexpr int kWindowTable = 2048;
+    static constexpr int kWindowTable = 1024;
+
+    double clampSpacing(double s) const { return std::fmin(std::fmax(s, 2.0), (double) maxPeriod_); }
 
     /**
-     * Reads a two-period Hann grain centred on the analysis mark and
-     * overlap-adds it centred on the synthesis position.
-     *
-     * Gain compensation: Hann grains of half-length H summed at spacing S
-     * give a constant of H/S, so the caller passes S/H to hold the level
-     * steady. At the usual H == S that is exactly 1.
+     * Overlap-adds one grain centred on the synthesis position. Its rising half spans the
+     * distance to the previous grain and its falling half the distance to the next one, so
+     * neighbouring windows always sum to exactly 1, even while the period changes.
      */
-    inline void emitGrain(double analysisCentre, double synthCentre,
-                          double half, float gain) noexcept {
-        const double len = half * 2.0;
-        if (len < 4.0) return;
+    inline void emitGrain(double source, double centre, double left, double right) noexcept {
+        const int64_t last = (int64_t) std::floor(centre + right);
+        for (int64_t dst = (int64_t) std::ceil(centre - left); dst <= last; ++dst) {
+            const double d = (double) dst - centre;
+            const double edge = d < 0.0 ? 1.0 + d / left : 1.0 - d / right;
+            const float w = hann_[(size_t) (std::fmax(edge, 0.0) * kWindowTable)];
 
-        // Grain spans [centre - P, centre + P) in fractional time; u is where
-        // each integer output slot falls inside that span
-        const double left = synthCentre - half;
-        const int64_t first = (int64_t) std::ceil(left);
-        const int count = (int) len;
-        const double winScale = (double) kWindowTable / len;
-
-        for (int i = 0; i < count; ++i) {
-            const int64_t dst = first + i;
-            const double u = (double) dst - left;
-            if (u < 0.0 || u >= len) continue;
-
-            int wi = (int) (u * winScale);
-            if (wi > kWindowTable) wi = kWindowTable;
-            const float w = hann_[wi] * gain;
-
-            // Offset runs -P..+P around the centre. Scaling it by formantRatio
-            // resamples the grain interior, which moves formants, not pitch.
-            const double src = analysisCentre + (u - half) * (double) formantRatio;
+            // Scaling the offset by formantRatio resamples the grain interior, which moves
+            // formants, not pitch.
+            const double src = source + d * (double) formantRatio;
             const int64_t i0 = (int64_t) std::floor(src);
             const float frac = (float) (src - (double) i0);
             const float a = input_[(int) (i0 & mask_)];
             const float b = input_[(int) ((i0 + 1) & mask_)];
-            const float s = a + (b - a) * frac;
-
-            accum_[(int) (dst & mask_)] += s * w;
+            accum_[(int) (dst & mask_)] += (a + (b - a) * frac) * w;
         }
     }
 
@@ -182,6 +158,7 @@ private:
     float period_ = 0.0f;
     int64_t t_ = 0;
     double nextMark_ = 0.0, markPos_ = 0.0, nextSynth_ = 0.0;
+    double unvoicedSpacing_ = 192.0, prevSpacing_ = 192.0;
 };
 
 }  // namespace av

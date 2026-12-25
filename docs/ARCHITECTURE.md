@@ -34,7 +34,7 @@ o usa.
 ## Cadeia de áudio (por quadro de 10 ms)
 
 ```
-mic ─► AEC3 ─► gate ─► anti-microfonia ─► autotune ─► voz encorpada ─► EQ ─► compressor ─► ganho voz
+mic ─► passa-altas 75 Hz ─► AEC3 (opcional) ─► redução de ruído (opcional) ─► gate ─► anti-microfonia ─► autotune ─► voz encorpada ─► EQ ─► compressor ─► ganho voz
          ▲                                                    └─► dobra, reverb ─► limiter ─► saída BT ─┬─► gravação
          └──── referência do AEC = saída do engine, alinhada ◄──────────────────────────────────────────┘
 Spotify ─► fluxo próprio do Android (abaixado por foco de áudio quando há voz) ─► saída BT
@@ -48,7 +48,12 @@ o que importa.
 
 | Decisão | Motivo |
 |---|---|
-| Callback de saída dirige tudo; entrada lida sem bloqueio (`MonoFifo`) | um único relógio; padrão já validado no Auravox |
+| Callback de saída dirige tudo; entrada lida sem bloqueio | um único dono do tempo real |
+| `CaptureSync`: reamostrador que acompanha o relógio do microfone (até 0,4%), folga adaptativa, fades em falhas | mic e caixa têm relógios diferentes e o BT chama em blocos irregulares; FIFO simples pulava ou zerava amostras (estalos) |
+| Limiter com 1,5 ms de antecipação | o ganho já está em rampa quando o pico sai; cortar no próprio pico distorce |
+| PSOLA também leva o som sem nota em grãos | a troca vogal/consoante vira sobreposição, sem emenda (estalo) |
+| AEC3 desligado por padrão | com o Spotify fora do engine, a única referência é a própria voz: em simulação o AEC3 a derrubava até 30 dB |
+| Redução de ruído (WebRTC NS) só no preset Fala | derruba notas longas em ~13 dB |
 | Saída Exclusive → Shared; entrada LowLatency Exclusive → Shared → None | menor latência possível, com fallback que sempre abre |
 | Processamento em quadros de 10 ms (`FrameAdapter`) | tamanho exigido pelo AEC3; custa um quadro de latência |
 | WebRTC APM v2.1 (freedesktop) estático, só AEC3 + HPF | AEC3 aguenta atraso variável; NS/AGC desligados para não colorir a voz |

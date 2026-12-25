@@ -53,7 +53,7 @@
     <string name="spotify_library_title">Biblioteca do Spotify</string>
     <string name="spotify_library_empty">Nada aqui.</string>
     <string name="spotify_share_hint">Dica: no Spotify, Compartilhar → Auravox Live toca a música, álbum ou playlist aqui.</string>
-    <string name="spotify_echo_hint">O Spotify toca fora do app, então o cancelamento de eco não consegue tirá-lo do microfone: cante perto do microfone e longe da caixa.</string>
+    <string name="spotify_echo_hint">O Spotify também entra no microfone pela caixa: cante perto do microfone e longe da caixa.</string>
     <string name="spotify_link_invalid">Isto não é um link de música, álbum ou playlist do Spotify.</string>
 
     <string name="section_mix">Mixagem</string>
@@ -68,7 +68,7 @@
     <string name="anti_feedback_hint">Detecta apitos e aplica filtros notch estreitos</string>
     <string name="sensitivity">Sensibilidade</string>
     <string name="echo_cancel">Cancelamento de eco</string>
-    <string name="echo_cancel_hint">Remove o som da caixa captado pelo microfone</string>
+    <string name="echo_cancel_hint">Deixe desligado com o Spotify: pode cortar a sua própria voz</string>
 
     <string name="section_tone">Timbre</string>
     <string name="eq_low">Graves</string>
@@ -136,6 +136,9 @@
     <string name="section_voice">Voz</string>
     <string name="voice_body">Voz encorpada</string>
     <string name="voice_body_hint">Calor, presença e harmônicos, com de-esser automático</string>
+    <string name="noise_reduction">Redução de ruído (para fala)</string>
+    <string name="noise_reduction_hint">Diminui ventilador e zumbido. Desligue para cantar: ela apaga notas longas</string>
+    <string name="mic_clipping">Microfone saturando: afaste um pouco</string>
     <string name="doubler">Dobra de voz</string>
     <string name="autotune">Afinação automática (autotune)</string>
     <string name="autotune_hint">Puxa a voz para a nota mais próxima do tom escolhido</string>

@@ -11,7 +11,7 @@ class PresetTest {
         duckReleaseMs = 3000f,
         antiFeedback = false,
         feedbackSensitivity = 0.9f,
-        echoCancel = false,
+        echoCancel = true,
         micChoice = MicChoice.EXTERNAL
     )
 
@@ -29,6 +29,8 @@ class PresetTest {
             assertEquals(s, s.sanitized())
         }
         assertTrue(Preset.KARAOKE.applyTo(mine).tuneEnabled)
+        // Noise reduction fades held notes, so only speech gets it.
+        assertEquals(listOf(Preset.SPEECH), Preset.entries.filter { it.applyTo(mine).noiseReduction })
     }
 
     @Test

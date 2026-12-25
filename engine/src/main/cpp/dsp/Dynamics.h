@@ -1,6 +1,9 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <vector>
 #include "Math.h"
 
 namespace av {
@@ -15,8 +18,8 @@ public:
         sr_ = sampleRate;
         envCoef_ = timeCoef(5.0f, sr_);
         attack_ = timeCoef(2.0f, sr_);
-        release_ = timeCoef(120.0f, sr_);
-        holdSamples_ = (int) (0.08f * sr_);
+        release_ = timeCoef(180.0f, sr_);
+        holdSamples_ = (int) (0.2f * sr_);  // long enough to keep word endings and breaths
         setThresholdDb(-50.0f);
         setRangeDb(-40.0f);
         reset();
@@ -111,33 +114,77 @@ private:
 };
 
 /**
- * Stereo-linked brickwall limiter.
- * Gain drops instantly when a sample would cross the ceiling and recovers smoothly,
- * so the output can never exceed `ceiling`.
+ * Stereo-linked brickwall limiter with 1.5 ms of look-ahead.
+ *
+ * The gain each sample needs is held (sliding minimum) and averaged over the look-ahead, so
+ * the reduction is already in place, as a smooth ramp, when the peak comes out. Dropping
+ * the gain on the peak itself bends the waveform and is heard as crackle on loud notes.
  */
 class Limiter {
 public:
     void prepare(float sampleRate) {
+        size_ = std::max((int) std::lround(0.0015f * sampleRate), 2);
         release_ = timeCoef(80.0f, sampleRate);
+        left_.assign((size_t) size_, 0.0f);
+        right_.assign((size_t) size_, 0.0f);
+        average_.assign((size_t) size_, 1.0f);
+        minValue_.assign((size_t) size_, 1.0f);
+        minTime_.assign((size_t) size_, 0);
         reset();
     }
 
     void setCeilingDb(float db) { ceiling_ = dbToLin(db); }
     float ceiling() const { return ceiling_; }
+    int latencySamples() const { return size_ - 1; }
 
     inline void process(float &l, float &r) noexcept {
         const float peak = std::fmax(std::fabs(l), std::fabs(r));
-        gain_ += (1.0f - gain_) * release_;
-        if (peak * gain_ > ceiling_) gain_ = ceiling_ / peak;
-        l = clampf(l * gain_, -ceiling_, ceiling_);
-        r = clampf(r * gain_, -ceiling_, ceiling_);
+        const float needed = peak > ceiling_ ? ceiling_ / peak : 1.0f;
+
+        // Monotonic queue: its front is the lowest gain needed within the look-ahead.
+        while (count_ > 0 && minValue_[(size_t) slot(count_ - 1)] >= needed) --count_;
+        if (count_ > 0 && minTime_[(size_t) head_] <= time_ - size_) {
+            head_ = head_ + 1 == size_ ? 0 : head_ + 1;
+            --count_;
+        }
+        minValue_[(size_t) slot(count_)] = needed;
+        minTime_[(size_t) slot(count_)] = time_;
+        ++count_;
+        ++time_;
+
+        held_ = std::fmin(minValue_[(size_t) head_], held_ + (1.0f - held_) * release_);
+        sum_ += (double) held_ - (double) average_[(size_t) pos_];
+        average_[(size_t) pos_] = held_;
+        gain_ = (float) (sum_ / size_);
+
+        left_[(size_t) pos_] = l;
+        right_[(size_t) pos_] = r;
+        pos_ = pos_ + 1 == size_ ? 0 : pos_ + 1;
+        l = clampf(left_[(size_t) pos_] * gain_, -ceiling_, ceiling_);
+        r = clampf(right_[(size_t) pos_] * gain_, -ceiling_, ceiling_);
     }
 
     float gain() const { return gain_; }
-    void reset() { gain_ = 1.0f; }
+
+    void reset() {
+        std::fill(left_.begin(), left_.end(), 0.0f);
+        std::fill(right_.begin(), right_.end(), 0.0f);
+        std::fill(average_.begin(), average_.end(), 1.0f);
+        sum_ = (double) size_;
+        held_ = gain_ = 1.0f;
+        pos_ = head_ = count_ = 0;
+        time_ = 0;
+    }
 
 private:
-    float ceiling_ = 0.89f, gain_ = 1.0f, release_ = 1.0f;
+    int slot(int i) const { return (head_ + i) % size_; }
+
+    float ceiling_ = 0.89f, gain_ = 1.0f, held_ = 1.0f, release_ = 1.0f;
+    double sum_ = 0.0;
+    int size_ = 2, pos_ = 0, head_ = 0, count_ = 0;
+    int64_t time_ = 0;
+    std::vector<float> left_, right_, average_, minValue_;
+    std::vector<int64_t> minTime_;
 };
 
 }  // namespace av

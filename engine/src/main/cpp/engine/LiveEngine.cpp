@@ -57,10 +57,9 @@ bool LiveEngine::startLocked() {
 
     micBuf_.assign(kMaxBlockFrames, 0.0f);
     drainBuf_.assign((size_t) std::max(framesPerBurst_ * 8, 2048), 0.0f);
-    inputFifo_.prepare(std::max(framesPerBurst_ * 16, kMaxBlockFrames * 2));
-    fifoPolicy_.configure(framesPerBurst_);
+    capture_.prepare((float) sampleRate_, framesPerBurst_, std::max(framesPerBurst_ * 16, kMaxBlockFrames * 2));
     lastXRun_ = 0;
-    pollCounter_ = 0;
+    pollFrames_ = latencyFrames_ = 0;
     primed_.store(false, std::memory_order_release);
     denormalsSet_.store(false, std::memory_order_relaxed);
 
@@ -98,8 +97,12 @@ bool LiveEngine::openOutput() {
             exclusiveOutput_.store(output_->getSharingMode() == oboe::SharingMode::Exclusive,
                                    std::memory_order_relaxed);
             outputDeviceId_.store(output_->getDeviceId(), std::memory_order_relaxed);
-            // Two bursts survives normal jitter; adaptBufferSize grows it on underruns.
-            output_->setBufferSizeInFrames(output_->getFramesPerBurst() * 2);
+            // The DSP runs in 10 ms frames, so one callback may carry a whole frame of work: keep
+            // at least that much queued. adaptBufferSize grows it on underruns.
+            const int32_t burst = output_->getFramesPerBurst();
+            output_->setBufferSizeInFrames(std::max(burst * 2, sampleRate_ / 100 + burst));
+            // Asks the CPU governor to keep up with the callback deadline (Android 12+).
+            output_->setPerformanceHintEnabled(true);
             LOGI("output: device %d, %d Hz, burst %d, %s", output_->getDeviceId(), sampleRate_,
                  output_->getFramesPerBurst(), attempt == 0 ? "exclusive" : "shared");
             return true;
@@ -129,6 +132,8 @@ bool LiveEngine::openInputOn(int deviceId) {
         {oboe::PerformanceMode::LowLatency, oboe::SharingMode::Shared},
         {oboe::PerformanceMode::None, oboe::SharingMode::Shared},
     };
+    // Bluetooth callbacks arrive in large steps; the capture buffer must hold more than one.
+    const int32_t outputBurst = output_->getFramesPerBurst();
     for (int i = 0; i < 3; ++i) {
         oboe::AudioStreamBuilder b;
         b.setDirection(oboe::Direction::Input)
@@ -137,11 +142,19 @@ bool LiveEngine::openInputOn(int deviceId) {
             ->setFormat(oboe::AudioFormat::Float)
             ->setChannelCount(oboe::ChannelCount::Mono)
             ->setSampleRate(sampleRate_)
+            ->setBufferCapacityInFrames(std::max(outputBurst * 4, sampleRate_ / 20))
             ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)
             // VoicePerformance skips the platform AEC/NS/AGC; the engine does its own.
             ->setInputPreset(oboe::InputPreset::VoicePerformance);
         if (deviceId > 0) b.setDeviceId(deviceId);
         const oboe::Result r = b.openStream(input_);
+        if (r == oboe::Result::OK && i < 2 && input_->getBufferCapacityInFrames() < outputBurst * 2) {
+            LOGW("input attempt %d: capacity %d too small for output burst %d", i,
+                 input_->getBufferCapacityInFrames(), outputBurst);
+            input_->close();
+            input_.reset();
+            continue;
+        }
         if (r == oboe::Result::OK) {
             framesPerBurst_ = std::max(input_->getFramesPerBurst(), 1);
             lowLatencyInput_.store(input_->getPerformanceMode() == oboe::PerformanceMode::LowLatency,
@@ -186,8 +199,7 @@ oboe::DataCallbackResult LiveEngine::onAudioReady(oboe::AudioStream *, void *aud
             auto res = input_->read(drainBuf_.data(), (int32_t) drainBuf_.size(), 0);
             drained = res ? res.value() : 0;
         } while (drained > 0);
-        inputFifo_.clear();
-        fifoPolicy_.reset();
+        capture_.reset();
         std::fill(out, out + numFrames * 2, 0.0f);
         return oboe::DataCallbackResult::Continue;
     }
@@ -196,27 +208,29 @@ oboe::DataCallbackResult LiveEngine::onAudioReady(oboe::AudioStream *, void *aud
     while (done < numFrames) {
         const int frames = std::min<int>(numFrames - done, kMaxBlockFrames);
 
-        while (inputFifo_.space() > framesPerBurst_) {
-            const int want = std::min((int) drainBuf_.size(), inputFifo_.space());
+        while (capture_.space() > framesPerBurst_) {
+            const int want = std::min((int) drainBuf_.size(), capture_.space());
             auto res = input_->read(drainBuf_.data(), want, 0);
             const int32_t got = res ? res.value() : 0;
             if (got <= 0) break;
-            inputFifo_.write(drainBuf_.data(), got);
+            capture_.write(drainBuf_.data(), got);
         }
-        fifoPolicy_.trim(inputFifo_, frames);
-        if (!fifoPolicy_.serve(inputFifo_, micBuf_.data(), frames)) {
-            xruns_.fetch_add(1, std::memory_order_relaxed);
-        }
+        if (!capture_.read(micBuf_.data(), frames)) xruns_.fetch_add(1, std::memory_order_relaxed);
 
         processor_.process(micBuf_.data(), out + (size_t) done * 2, frames);
         done += frames;
     }
 
-    // Poll latency and xruns about twice a second.
-    if (++pollCounter_ * numFrames > sampleRate_ / 2) {
-        pollCounter_ = 0;
+    // React to underruns within 100 ms; latency only needs refreshing twice a second.
+    pollFrames_ += numFrames;
+    if (pollFrames_ > sampleRate_ / 10) {
+        latencyFrames_ += pollFrames_;
+        pollFrames_ = 0;
         adaptBufferSize();
-        updateLatency();
+        if (latencyFrames_ > sampleRate_ / 2) {
+            latencyFrames_ = 0;
+            updateLatency();
+        }
     }
     return oboe::DataCallbackResult::Continue;
 }
@@ -224,6 +238,7 @@ oboe::DataCallbackResult LiveEngine::onAudioReady(oboe::AudioStream *, void *aud
 void LiveEngine::adaptBufferSize() {
     auto xr = output_->getXRunCount();
     if (!xr || xr.value() <= lastXRun_) return;
+    xruns_.fetch_add(xr.value() - lastXRun_, std::memory_order_relaxed);
     lastXRun_ = xr.value();
     const int32_t burst = output_->getFramesPerBurst();
     const int32_t size = output_->getBufferSizeInFrames();
@@ -242,7 +257,7 @@ void LiveEngine::updateLatency() {
     }
     inLatencyMs_.store(in, std::memory_order_relaxed);
     outLatencyMs_.store(outMs, std::memory_order_relaxed);
-    const float cushion = 1000.0f * (float) fifoPolicy_.cushion / (float) sampleRate_;
+    const float cushion = 1000.0f * (float) capture_.latencyFrames() / (float) sampleRate_;
     totalLatencyMs_.store(in + outMs + cushion + processor_.processingLatencyMs(), std::memory_order_relaxed);
 }
 

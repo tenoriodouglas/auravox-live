@@ -14,6 +14,12 @@ bool LiveProcessor::prepare(int sampleRate, int maxBlock, std::unique_ptr<EchoCa
     aec_ = std::move(aec);
     if (aec_ && !aec_->prepare(sampleRate)) aec_ = std::make_unique<PassthroughEchoCanceller>();
 
+    noise_ = createNoiseReducer();
+    if (noise_ && !noise_->prepare(sampleRate)) noise_.reset();
+    // 4th-order Butterworth: handling noise, wind and plosives never reach the gate or the detector.
+    rumble_[0].highPass(sr, kRumbleHz, 0.541f);
+    rumble_[1].highPass(sr, kRumbleHz, 1.307f);
+
     adapter_.prepare(frame_, maxBlock, 2);
     music_.prepare(sampleRate, frame_);
     delayEstimator_.prepare(sr, kMaxEchoDelayMs);
@@ -40,6 +46,7 @@ bool LiveProcessor::prepare(int sampleRate, int maxBlock, std::unique_ptr<EchoCa
 
     micRaw_.assign((size_t) frame_, 0.0f);
     voice_.assign((size_t) frame_, 0.0f);
+    denoised_.assign((size_t) frame_, 0.0f);
     musicBuf_.assign((size_t) frame_ * 2, 0.0f);
     renderRef_.assign((size_t) frame_, 0.0f);
     lastOutMono_.assign((size_t) frame_, 0.0f);
@@ -56,6 +63,8 @@ void LiveProcessor::reset() {
     delayEstimator_.reset();
     renderAlign_.reset();
     renderAlign_.setDelay(0);
+    for (auto &f : rumble_) f.reset();
+    noiseMix_ = 0.0f;
     gate_.reset();
     feedback_.softReset();  // keeps the room calibration across stream restarts
     autotune_.reset();
@@ -100,6 +109,7 @@ void LiveProcessor::applyParams() noexcept {
     if (params_.consume(kGateThresholdDb, v)) gate_.setThresholdDb(v);
     if (params_.consume(kLimiterCeilingDb, v)) limiter_.setCeilingDb(std::min(v, 0.0f));
     if (params_.consume(kEchoCancel, v)) echoEnabled_ = v > 0.5f;
+    if (params_.consume(kNoiseReduction, v)) noiseEnabled_ = v > 0.5f;
 
     bool compChanged = false;
     if (params_.consume(kCompThresholdDb, v)) { comp_.thresholdDb = v; compChanged = true; }
@@ -141,12 +151,13 @@ void LiveProcessor::processFrame(const float *mic, float *out) noexcept {
     delayEstimator_.process(lastOutMono_.data(), micRaw_.data(), n);
     updateAlignment();
 
-    std::copy(micRaw_.begin(), micRaw_.end(), voice_.begin());
+    for (int i = 0; i < n; ++i) voice_[(size_t) i] = rumble_[1].process(rumble_[0].process(micRaw_[(size_t) i]));
     if (echoEnabled_ && aec_) {
         aec_->processCapture(voice_.data());
         meters_.echoErleDb.store(aec_->erleDb(), std::memory_order_relaxed);
     }
 
+    reduceNoise();
     for (int i = 0; i < n; ++i) voice_[(size_t) i] = gate_.process(voice_[(size_t) i]);
     feedback_.process(voice_.data(), n);
     const float cal = calibrationGain(n);
@@ -198,6 +209,20 @@ void LiveProcessor::processFrame(const float *mic, float *out) noexcept {
     meters_.pitchCents.store(autotune_.cents(), std::memory_order_relaxed);
     meters_.tuneCorrection.store(autotune_.correctionSemis(), std::memory_order_relaxed);
     meters_.deEssDb.store(enhancer_.deEssDb(), std::memory_order_relaxed);
+}
+
+/** Runs only while needed; switching crossfades over one frame. */
+void LiveProcessor::reduceNoise() noexcept {
+    const float target = noiseEnabled_ && noise_ ? 1.0f : 0.0f;
+    if (target == 0.0f && noiseMix_ == 0.0f) return;
+    std::copy(voice_.begin(), voice_.end(), denoised_.begin());
+    noise_->process(denoised_.data());
+    const float step = (target - noiseMix_) / (float) frame_;
+    for (int i = 0; i < frame_; ++i) {
+        noiseMix_ += step;
+        voice_[(size_t) i] += (denoised_[(size_t) i] - voice_[(size_t) i]) * noiseMix_;
+    }
+    noiseMix_ = target;
 }
 
 void LiveProcessor::handleRequests() noexcept {

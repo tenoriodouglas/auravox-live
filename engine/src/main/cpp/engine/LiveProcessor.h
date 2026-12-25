@@ -6,6 +6,7 @@
 #include "../aec/DelayEstimator.h"
 #include "../aec/DelayLine.h"
 #include "../aec/EchoCanceller.h"
+#include "../aec/NoiseReducer.h"
 #include "../core/FrameAdapter.h"
 #include "../core/LiveParams.h"
 #include "../core/RecordTap.h"
@@ -44,13 +45,15 @@ struct LiveMeters {
  * The Auravox Live DSP graph, independent of Oboe so it runs in host tests.
  *
  * Per 10 ms frame:
- *   mic -> AEC3 -> gate -> anti-feedback -> autotune -> enhancer -> EQ -> compressor -> voice gain
+ *   mic -> rumble filter -> AEC3 -> noise reduction -> gate -> anti-feedback -> autotune -> enhancer -> EQ -> compressor -> voice gain
  *   music (resampled) x ducking (VAD on voice)
  *   voice + doubler + reverb + music -> master -> limiter -> out (-> recorder)
  *   out (mono) -> pre-alignment delay -> AEC3 render reference
  *
  * The AEC runs first because it models a linear echo path; a gate in front of it
- * would make that path time-varying and stall convergence.
+ * would make that path time-varying and stall convergence. It is off by default: with music
+ * playing outside the engine its only reference is the singer's own voice, which it then
+ * mistakes for echo and removes.
  */
 class LiveProcessor {
 public:
@@ -70,9 +73,9 @@ public:
     int sampleRate() const { return sampleRate_; }
     int frameSize() const { return frame_; }
     int echoBackend() const { return aec_ ? aec_->backend() : 0; }
-    /** Frame adapter plus the autotune look-behind. */
+    /** Frame adapter plus the autotune look-behind and the limiter look-ahead. */
     float processingLatencyMs() const {
-        return 1000.0f * (float) (frame_ + autotune_.latencySamples()) / (float) sampleRate_;
+        return 1000.0f * (float) (frame_ + autotune_.latencySamples() + limiter_.latencySamples()) / (float) sampleRate_;
     }
 
     /**
@@ -97,11 +100,13 @@ public:
     /** Pre-alignment is only moved for changes larger than this. */
     static constexpr float kRealignThresholdMs = 20.0f;
     static constexpr float kMaxEchoDelayMs = 600.0f;
+    static constexpr float kRumbleHz = 75.0f;
 
 private:
     void applyParams() noexcept;
     void processFrame(const float *mic, float *out) noexcept;
     void updateAlignment() noexcept;
+    void reduceNoise() noexcept;
     void handleRequests() noexcept;
     /** Extra voice gain while calibrating (linear), and advances its clock. */
     float calibrationGain(int frames) noexcept;
@@ -118,7 +123,12 @@ private:
     std::unique_ptr<EchoCanceller> aec_;
     DelayEstimator delayEstimator_;
     DelayLine renderAlign_;
-    bool echoEnabled_ = true;
+    bool echoEnabled_ = false;
+
+    std::unique_ptr<NoiseReducer> noise_;
+    bool noiseEnabled_ = false;
+    float noiseMix_ = 0.0f;
+    Biquad rumble_[2];
 
     NoiseGate gate_;
     FeedbackSuppressor feedback_;
@@ -141,7 +151,7 @@ private:
     float calElapsed_ = 0.0f, calBackoffDb_ = 0.0f, userSensitivity_ = 0.5f;
     int calLastEvents_ = 0;
 
-    std::vector<float> micRaw_, voice_, musicBuf_, renderRef_, lastOutMono_;
+    std::vector<float> micRaw_, voice_, denoised_, musicBuf_, renderRef_, lastOutMono_;
     float micPeakHold_ = 0.0f, outPeakHold_ = 0.0f;
     float peakDecay_ = 0.0f;
 };

@@ -20,7 +20,10 @@ data class LiveSettings(
     val duckReleaseMs: Float = 1200f,
     val antiFeedback: Boolean = true,
     val feedbackSensitivity: Float = 0.5f,
-    val echoCancel: Boolean = true,
+    /** Off by default: with Spotify outside the engine its reference is the voice itself, which it cuts. */
+    val echoCancel: Boolean = false,
+    /** For speech only: it fades long held notes as if they were noise. */
+    val noiseReduction: Boolean = false,
     val eqLowDb: Float = 0f,
     val eqMidDb: Float = 0f,
     val eqHighDb: Float = 0f,
@@ -73,6 +76,7 @@ data class LiveSettings(
             LiveParam.COMP_THRESHOLD_DB to s.compThresholdDb,
             LiveParam.COMP_RATIO to s.compRatio,
             LiveParam.ECHO_CANCEL to s.echoCancel.asFloat(),
+            LiveParam.NOISE_REDUCTION to s.noiseReduction.asFloat(),
             LiveParam.MIC_MUTED to s.micMuted.asFloat(),
             LiveParam.TUNE_AMOUNT to if (s.tuneEnabled) s.tuneAmount else 0f,
             LiveParam.TUNE_KEY to s.tuneKey.toFloat(),

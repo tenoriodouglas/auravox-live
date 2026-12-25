@@ -163,6 +163,12 @@ fun VoiceCard(s: LiveSettings, t: Telemetry, update: Update) {
             update { it.copy(doubler = v) }
         })
 
+        LabeledSwitch(
+            stringResource(R.string.noise_reduction),
+            s.noiseReduction,
+            { v -> update { it.copy(noiseReduction = v) } },
+            supporting = stringResource(R.string.noise_reduction_hint)
+        )
         LabeledSwitch(stringResource(R.string.autotune), s.tuneEnabled, { v ->
             update { it.copy(tuneEnabled = v) }
         }, supporting = stringResource(R.string.autotune_hint))

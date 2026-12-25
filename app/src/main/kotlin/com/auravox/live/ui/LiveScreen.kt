@@ -286,12 +286,18 @@ private fun SpeakerWarning() {
     }
 }
 
+/** Peaks this close to full scale are already distorted by the microphone itself. */
+private const val MIC_CLIP_DB = -0.2f
+
 @Composable
 private fun MetersCard(t: Telemetry, settings: LiveSettings, musicDucked: Boolean) {
     SectionCard(stringResource(R.string.section_meters)) {
         Text(stringResource(R.string.meter_mic), style = MaterialTheme.typography.labelMedium)
         val micDesc = stringResource(R.string.meter_mic)
         LevelMeter(rmsDb = t.micRmsDb, peakDb = t.micPeakDb, description = micDesc)
+        if (t.micPeakDb > MIC_CLIP_DB) {
+            Text(stringResource(R.string.mic_clipping), style = MaterialTheme.typography.bodySmall, color = LiveColors.Warn)
+        }
         Text(stringResource(R.string.meter_output), style = MaterialTheme.typography.labelMedium)
         val outDesc = stringResource(R.string.meter_output)
         LevelMeter(rmsDb = t.outputPeakDb - 6f, peakDb = t.outputPeakDb, description = outDesc)

@@ -140,8 +140,11 @@ TEST_CASE(limiter_never_exceeds_ceiling) {
     EXPECT(maxOut <= ceiling + 1e-6f, fmt("max %.4f", maxOut));
     // Quiet signal after release passes at unity.
     for (int i = 0; i < 48000; ++i) { float l = 0.0f, r = 0.0f; lim.process(l, r); }
-    float l = 0.1f, r = 0.1f;
-    lim.process(l, r);
+    float l = 0.0f, r = 0.0f;
+    for (int i = 0; i <= lim.latencySamples(); ++i) {
+        l = r = 0.1f;
+        lim.process(l, r);
+    }
     EXPECT(std::fabs(l - 0.1f) < 0.002f, fmt("recovered gain %.4f", l / 0.1f));
 }
 

@@ -19,8 +19,10 @@ add_executable(live_dsp_tests
         FeedbackTests.cpp
         PipelineTests.cpp
         VoiceTests.cpp
+        CaptureTests.cpp
         ${ENGINE_SRC}/engine/LiveProcessor.cpp
-        ${ENGINE_SRC}/aec/Aec3EchoCanceller.cpp)
+        ${ENGINE_SRC}/aec/Aec3EchoCanceller.cpp
+        ${ENGINE_SRC}/aec/WebRtcNoiseReducer.cpp)
 target_include_directories(live_dsp_tests PRIVATE ${ENGINE_SRC} ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(live_dsp_tests PRIVATE -Wall -Wextra -Wno-unused-parameter -Werror)
 

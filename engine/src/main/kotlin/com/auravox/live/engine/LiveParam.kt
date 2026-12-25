@@ -26,4 +26,5 @@ object LiveParam {
     const val TUNE_SPEED_MS = 21
     const val VOICE_BODY = 22
     const val DOUBLER = 23
+    const val NOISE_REDUCTION = 24
 }

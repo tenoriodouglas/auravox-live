@@ -33,6 +33,7 @@ enum LiveParamId {
     kTuneSpeedMs = 21,
     kVoiceBody = 22,
     kDoubler = 23,
+    kNoiseReduction = 24,
     kParamCount = 32
 };
 
@@ -49,7 +50,6 @@ inline float defaultParam(int id) {
         case kGateThresholdDb: return -50.0f;
         case kCompThresholdDb: return -20.0f;
         case kCompRatio: return 3.0f;
-        case kEchoCancel: return 1.0f;
         case kLimiterCeilingDb: return -1.0f;
         case kTuneSpeedMs: return 40.0f;
         default: return 0.0f;

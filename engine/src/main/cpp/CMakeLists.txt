@@ -8,6 +8,7 @@ find_package(oboe REQUIRED CONFIG)
 
 add_library(auravoxlive SHARED
         aec/Aec3EchoCanceller.cpp
+        aec/WebRtcNoiseReducer.cpp
         engine/LiveProcessor.cpp
         engine/LiveEngine.cpp
         jni/live-jni.cpp)

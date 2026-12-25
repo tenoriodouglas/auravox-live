@@ -7,7 +7,7 @@
 #include <vector>
 #include <oboe/Oboe.h>
 
-#include "../core/MonoFifo.h"
+#include "../core/CaptureSync.h"
 #include "LiveProcessor.h"
 
 namespace av {
@@ -17,7 +17,7 @@ namespace av {
  * (usually a Bluetooth A2DP speaker).
  *
  * The output stream owns the callback; each callback drains the input stream without
- * blocking, serves one block from a jitter cushion and runs the processor. A route
+ * blocking, matches it to the output clock (CaptureSync) and runs the processor. A route
  * change disconnects the streams and the engine reopens them on a worker thread.
  */
 class LiveEngine : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
@@ -70,13 +70,12 @@ private:
     bool prepared_ = false;
     int preparedRate_ = 0;
 
-    MonoFifo inputFifo_;
-    FifoPolicy fifoPolicy_;
+    CaptureSync capture_;
     std::vector<float> micBuf_, drainBuf_;
 
     int sampleRate_ = 48000;
     int framesPerBurst_ = 192;
-    int pollCounter_ = 0;
+    int pollFrames_ = 0, latencyFrames_ = 0;
     int lastXRun_ = 0;
     int requestedInputId_ = 0;
 

@@ -1,5 +1,6 @@
 package com.auravox.live.data
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** Storage shape of [LiveSettings]; missing keys take the current defaults, unknown enum names fall back. */
@@ -10,7 +11,10 @@ internal data class SerializableSettings(
     val duckReleaseMs: Float = DEFAULTS.duckReleaseMs,
     val antiFeedback: Boolean = DEFAULTS.antiFeedback,
     val feedbackSensitivity: Float = DEFAULTS.feedbackSensitivity,
+    // New key on purpose: the old one was saved as "on" for everybody and damaged the voice.
+    @SerialName("echoCancelOptIn")
     val echoCancel: Boolean = DEFAULTS.echoCancel,
+    val noiseReduction: Boolean = DEFAULTS.noiseReduction,
     val eqLowDb: Float = DEFAULTS.eqLowDb,
     val eqMidDb: Float = DEFAULTS.eqMidDb,
     val eqHighDb: Float = DEFAULTS.eqHighDb,
@@ -36,6 +40,7 @@ internal data class SerializableSettings(
         antiFeedback = antiFeedback,
         feedbackSensitivity = feedbackSensitivity,
         echoCancel = echoCancel,
+        noiseReduction = noiseReduction,
         eqLowDb = eqLowDb,
         eqMidDb = eqMidDb,
         eqHighDb = eqHighDb,
@@ -64,6 +69,7 @@ internal data class SerializableSettings(
             antiFeedback = s.antiFeedback,
             feedbackSensitivity = s.feedbackSensitivity,
             echoCancel = s.echoCancel,
+            noiseReduction = s.noiseReduction,
             eqLowDb = s.eqLowDb,
             eqMidDb = s.eqMidDb,
             eqHighDb = s.eqHighDb,
