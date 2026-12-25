@@ -32,6 +32,12 @@ class PresetTest {
     }
 
     @Test
+    fun resetRestoresDefaultsButKeepsTheMicrophone() {
+        val tweaked = Preset.KARAOKE.applyTo(mine).copy(micMuted = true)
+        assertEquals(LiveSettings(micChoice = MicChoice.EXTERNAL, micMuted = true), tweaked.resetToDefaults())
+    }
+
+    @Test
     fun profilesKeepSessionVolumesAndRoundTrip() {
         val saved = LiveSettings(voiceGainDb = -6f, voiceBody = 0.8f, tuneEnabled = true, tuneScale = TuneScale.BLUES, tuneKey = 9)
         val applied = mine.withSoundOf(saved)

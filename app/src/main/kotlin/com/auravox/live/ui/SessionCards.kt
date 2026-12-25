@@ -55,9 +55,11 @@ fun PresetsCard(
     onPreset: (Preset) -> Unit,
     onProfile: (SoundProfile) -> Unit,
     onSave: (String) -> Unit,
-    onDelete: (SoundProfile) -> Unit
+    onDelete: (SoundProfile) -> Unit,
+    onReset: () -> Unit
 ) {
     var saving by rememberSaveable { mutableStateOf(false) }
+    var resetting by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     SectionCard(stringResource(R.string.section_presets)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -90,6 +92,21 @@ fun PresetsCard(
                 }
             }
         }
+        TextButton(onClick = { resetting = true }) { Text(stringResource(R.string.reset_settings)) }
+    }
+    if (resetting) {
+        AlertDialog(
+            onDismissRequest = { resetting = false },
+            title = { Text(stringResource(R.string.reset_settings)) },
+            text = { Text(stringResource(R.string.reset_settings_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onReset()
+                    resetting = false
+                }) { Text(stringResource(R.string.reset)) }
+            },
+            dismissButton = { TextButton(onClick = { resetting = false }) { Text(stringResource(R.string.cancel)) } }
+        )
     }
     if (saving) {
         SaveProfileDialog(

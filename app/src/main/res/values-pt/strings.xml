@@ -128,6 +128,9 @@
     <string name="delete_profile">Excluir perfil</string>
     <string name="profile_name">Nome do perfil</string>
     <string name="save">Salvar</string>
+    <string name="reset_settings">Restaurar padrão</string>
+    <string name="reset_settings_message">Volume, ducking, voz, timbre, proteção e efeitos voltam à configuração de fábrica. Perfis salvos, a escolha do microfone e a calibração da sala são mantidos.</string>
+    <string name="reset">Restaurar</string>
     <string name="cancel">Cancelar</string>
 
     <string name="section_voice">Voz</string>

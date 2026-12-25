@@ -83,6 +83,9 @@ data class LiveSettings(
         )
     }
 
+    /** Factory defaults for every adjustment; the chosen microphone and mute state stay. */
+    fun resetToDefaults(): LiveSettings = LiveSettings(micChoice = micChoice, micMuted = micMuted)
+
     /** Sound of [other] on top of this session's volume, ducking and microphone choices. */
     fun withSoundOf(other: LiveSettings): LiveSettings = other.copy(
         voiceGainDb = voiceGainDb,

@@ -179,6 +179,8 @@ class LiveViewModel(
 
     fun onResume() = session.refreshRoute()
 
+    fun resetSettings() = update(LiveSettings::resetToDefaults)
+
     fun applyPreset(preset: Preset) = update(preset::applyTo)
 
     fun applyProfile(profile: SoundProfile) = update { it.withSoundOf(profile.settings) }

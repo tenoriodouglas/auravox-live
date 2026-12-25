@@ -128,6 +128,9 @@
     <string name="delete_profile">Delete profile</string>
     <string name="profile_name">Profile name</string>
     <string name="save">Save</string>
+    <string name="reset_settings">Restore defaults</string>
+    <string name="reset_settings_message">Volume, ducking, voice, tone, protection and effects go back to the factory settings. Saved profiles, the microphone choice and the room calibration are kept.</string>
+    <string name="reset">Restore</string>
     <string name="cancel">Cancel</string>
 
     <string name="section_voice">Voice</string>

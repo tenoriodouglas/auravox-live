@@ -122,7 +122,14 @@ fun LiveScreen(viewModel: LiveViewModel, requestPermissions: (() -> Unit) -> Uni
             item { MetersCard(telemetry, settings, musicDucked) }
             item { SpotifyCard(spotifyConnection, spotifyPlayback, spotifyCover, viewModel) }
             item {
-                PresetsCard(profiles, viewModel::applyPreset, viewModel::applyProfile, viewModel::saveProfile, viewModel::deleteProfile)
+                PresetsCard(
+                    profiles,
+                    viewModel::applyPreset,
+                    viewModel::applyProfile,
+                    viewModel::saveProfile,
+                    viewModel::deleteProfile,
+                    viewModel::resetSettings
+                )
             }
             item { VoiceCard(settings, telemetry, viewModel::update) }
             item { MixCard(settings, viewModel::update) }
