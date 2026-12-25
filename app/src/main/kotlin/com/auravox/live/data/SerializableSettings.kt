@@ -18,16 +18,17 @@ internal data class SerializableSettings(
     val eqLowDb: Float = DEFAULTS.eqLowDb,
     val eqMidDb: Float = DEFAULTS.eqMidDb,
     val eqHighDb: Float = DEFAULTS.eqHighDb,
+    // New keys: values saved for the old, much weaker reverb do not carry over.
+    @SerialName("roomEnabled")
     val reverbEnabled: Boolean = DEFAULTS.reverbEnabled,
+    @SerialName("roomAmount")
     val reverbAmount: Float = DEFAULTS.reverbAmount,
+    @SerialName("roomDecay")
+    val reverbDecay: Float = DEFAULTS.reverbDecay,
     val gateThresholdDb: Float = DEFAULTS.gateThresholdDb,
     val compThresholdDb: Float = DEFAULTS.compThresholdDb,
     val compRatio: Float = DEFAULTS.compRatio,
     val voiceBody: Float = DEFAULTS.voiceBody,
-    val echoEnabled: Boolean = DEFAULTS.echoEnabled,
-    val echoAmount: Float = DEFAULTS.echoAmount,
-    val echoTimeMs: Float = DEFAULTS.echoTimeMs,
-    val echoRepeats: Float = DEFAULTS.echoRepeats,
     val micChoice: String = DEFAULTS.micChoice.name
 ) {
     // Mute is deliberately not persisted: a fresh session must never start silent.
@@ -44,14 +45,11 @@ internal data class SerializableSettings(
         eqHighDb = eqHighDb,
         reverbEnabled = reverbEnabled,
         reverbAmount = reverbAmount,
+        reverbDecay = reverbDecay,
         gateThresholdDb = gateThresholdDb,
         compThresholdDb = compThresholdDb,
         compRatio = compRatio,
         voiceBody = voiceBody,
-        echoEnabled = echoEnabled,
-        echoAmount = echoAmount,
-        echoTimeMs = echoTimeMs,
-        echoRepeats = echoRepeats,
         micChoice = enumOr(micChoice, DEFAULTS.micChoice)
     )
 
@@ -71,14 +69,11 @@ internal data class SerializableSettings(
             eqHighDb = s.eqHighDb,
             reverbEnabled = s.reverbEnabled,
             reverbAmount = s.reverbAmount,
+            reverbDecay = s.reverbDecay,
             gateThresholdDb = s.gateThresholdDb,
             compThresholdDb = s.compThresholdDb,
             compRatio = s.compRatio,
             voiceBody = s.voiceBody,
-            echoEnabled = s.echoEnabled,
-            echoAmount = s.echoAmount,
-            echoTimeMs = s.echoTimeMs,
-            echoRepeats = s.echoRepeats,
             micChoice = s.micChoice.name
         )
 

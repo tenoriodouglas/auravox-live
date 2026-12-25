@@ -15,7 +15,6 @@
 #include "../dsp/Reverb.h"
 #include "../dsp/ThreeBandEq.h"
 #include "../dsp/Vad.h"
-#include "../dsp/VocalEcho.h"
 #include "../dsp/VoiceEnhancer.h"
 #include "MusicSource.h"
 
@@ -43,7 +42,7 @@ struct LiveMeters {
  * Per 10 ms frame:
  *   mic -> rumble filter -> AEC3 -> noise reduction -> gate -> anti-feedback -> enhancer -> EQ -> compressor -> voice gain
  *   music (resampled) x ducking (VAD on voice)
- *   voice + echo + reverb + music -> master -> limiter -> out (-> recorder)
+ *   voice + reverb + music -> master -> limiter -> out (-> recorder)
  *   out (mono) -> pre-alignment delay -> AEC3 render reference
  *
  * The AEC runs first because it models a linear echo path; a gate in front of it
@@ -129,7 +128,6 @@ private:
     NoiseGate gate_;
     FeedbackSuppressor feedback_;
     VoiceEnhancer enhancer_;
-    VocalEcho vocalEcho_;
     ThreeBandEq eq_;
     Compressor comp_;
     VoiceActivityDetector vad_;

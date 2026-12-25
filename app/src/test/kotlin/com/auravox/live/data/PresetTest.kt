@@ -28,7 +28,7 @@ class PresetTest {
             assertEquals(mine.micChoice, s.micChoice)
             assertEquals(s, s.sanitized())
         }
-        assertTrue(Preset.KARAOKE.applyTo(mine).echoAmount > Preset.NATURAL.applyTo(mine).echoAmount)
+        assertTrue(Preset.KARAOKE.applyTo(mine).reverbAmount > Preset.NATURAL.applyTo(mine).reverbAmount)
         // Noise reduction fades held notes, so only speech gets it.
         assertEquals(listOf(Preset.SPEECH), Preset.entries.filter { it.applyTo(mine).noiseReduction })
     }
@@ -41,13 +41,13 @@ class PresetTest {
 
     @Test
     fun profilesKeepSessionVolumesAndRoundTrip() {
-        val saved = LiveSettings(voiceGainDb = -6f, voiceBody = 0.8f, echoTimeMs = 410f, echoRepeats = 0.6f)
+        val saved = LiveSettings(voiceGainDb = -6f, voiceBody = 0.8f, reverbDecay = 2.7f)
         val applied = mine.withSoundOf(saved)
         assertEquals(mine.voiceGainDb, applied.voiceGainDb)
         assertEquals(0.8f, applied.voiceBody)
-        assertEquals(410f, applied.echoTimeMs)
+        assertEquals(2.7f, applied.reverbDecay)
 
-        val list = listOf(SoundProfile("Igreja", saved), SoundProfile("Bar", LiveSettings(echoAmount = 0.8f)))
+        val list = listOf(SoundProfile("Igreja", saved), SoundProfile("Bar", LiveSettings(reverbAmount = 0.8f)))
         assertEquals(list, ProfilesCodec.decode(ProfilesCodec.encode(list)))
         assertEquals(emptyList<SoundProfile>(), ProfilesCodec.decode("broken"))
     }

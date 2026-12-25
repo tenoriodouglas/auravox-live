@@ -74,8 +74,6 @@
     <string name="eq_low">Graves</string>
     <string name="eq_mid">Médios</string>
     <string name="eq_high">Agudos</string>
-    <string name="reverb">Reverb leve</string>
-    <string name="reverb_amount">Intensidade do reverb</string>
 
     <string name="notification_channel">Sessão ao vivo</string>
     <string name="notification_title">Auravox Live ligado</string>
@@ -133,15 +131,14 @@
     <string name="reset">Restaurar</string>
     <string name="cancel">Cancelar</string>
 
-    <string name="section_echo">Eco</string>
-    <string name="echo_effect">Eco na voz</string>
-    <string name="echo_effect_hint">As repetições recuam enquanto você canta e aparecem nas pausas</string>
-    <string name="echo_amount">Intensidade</string>
-    <string name="echo_time">Tempo entre repetições</string>
-    <string name="echo_repeats">Repetições</string>
-    <string name="echo_short">Curto</string>
-    <string name="echo_karaoke">Karaokê</string>
-    <string name="echo_long">Longo</string>
+    <string name="section_reverb">Reverb</string>
+    <string name="reverb">Reverb na voz</string>
+    <string name="reverb_hint">A voz ressoa como em um ambiente de verdade</string>
+    <string name="reverb_amount">Intensidade</string>
+    <string name="reverb_decay">Duração</string>
+    <string name="reverb_room">Sala</string>
+    <string name="reverb_stage">Palco</string>
+    <string name="reverb_cathedral">Catedral</string>
 
     <string name="section_voice">Voz</string>
     <string name="voice_body">Voz encorpada</string>

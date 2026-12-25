@@ -28,7 +28,6 @@ bool LiveProcessor::prepare(int sampleRate, int maxBlock, std::unique_ptr<EchoCa
     gate_.prepare(sr);
     feedback_.prepare(sr);
     enhancer_.prepare(sr);
-    vocalEcho_.prepare(sr);
     eq_.prepare(sr);
     comp_.prepare(sr);
     vad_.prepare(sr);
@@ -67,7 +66,6 @@ void LiveProcessor::reset() {
     gate_.reset();
     feedback_.softReset();  // keeps the room calibration across stream restarts
     enhancer_.reset();
-    vocalEcho_.reset();
     eq_.reset();
     comp_.reset();
     vad_.reset();
@@ -99,9 +97,7 @@ void LiveProcessor::applyParams() noexcept {
     if (params_.consume(kEqMidDb, v)) eq_.setMidDb(v);
     if (params_.consume(kEqHighDb, v)) eq_.setHighDb(v);
     if (params_.consume(kReverbMix, v)) reverb_.setMix(v);
-    if (params_.consume(kEchoMix, v)) vocalEcho_.setMix(v);
-    if (params_.consume(kEchoTimeMs, v)) vocalEcho_.setTimeMs(v);
-    if (params_.consume(kEchoRepeats, v)) vocalEcho_.setRepeats(v);
+    if (params_.consume(kReverbDecayS, v)) reverb_.setDecay(v);
     if (params_.consume(kGateThresholdDb, v)) gate_.setThresholdDb(v);
     if (params_.consume(kLimiterCeilingDb, v)) limiter_.setCeilingDb(std::min(v, 0.0f));
     if (params_.consume(kEchoCancel, v)) {
@@ -179,7 +175,6 @@ void LiveProcessor::processFrame(const float *mic, float *out) noexcept {
         const float mg = musicGain_.next() * duck * calMusicGain_.next();
         float l = v + musicBuf_[(size_t) i * 2] * mg;
         float r = v + musicBuf_[(size_t) i * 2 + 1] * mg;
-        vocalEcho_.process(v, l, r);
         reverb_.process(v, l, r);
         const float master = masterGain_.next();
         l *= master;

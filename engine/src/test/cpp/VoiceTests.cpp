@@ -104,6 +104,16 @@ struct RoomLoop {
     }
 };
 
+/** The default reverb must not tip a stable room into howling. */
+TEST_CASE(default_reverb_keeps_a_stable_room_stable) {
+    RoomLoop r;
+    r.p.params().set(kReverbMix, 0.35f);
+    r.p.params().set(kReverbDecayS, 1.6f);
+    const double tail = r.run(8.0f);
+    EXPECT(r.p.feedback().eventCount() == 0, fmt("%.0f howls", r.p.feedback().eventCount()));
+    EXPECT(tail < -40.0, fmt("tail %.1f dBFS", tail));
+}
+
 TEST_CASE(show_without_calibration_needs_live_notches) {
     RoomLoop r;
     r.run(2.0f);

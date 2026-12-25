@@ -16,7 +16,7 @@ class LiveSettingsTest {
             LiveParam.EQ_MID_DB, LiveParam.EQ_HIGH_DB, LiveParam.REVERB_MIX, LiveParam.GATE_THRESHOLD_DB,
             LiveParam.ECHO_CANCEL, LiveParam.NOISE_REDUCTION,
             LiveParam.MIC_MUTED, LiveParam.COMP_THRESHOLD_DB, LiveParam.COMP_RATIO, LiveParam.VOICE_BODY,
-            LiveParam.ECHO_MIX, LiveParam.ECHO_TIME_MS, LiveParam.ECHO_REPEATS
+            LiveParam.REVERB_DECAY_S
         )
         assertEquals(expected, ids.toSet())
     }
@@ -40,23 +40,25 @@ class LiveSettingsTest {
     }
 
     @Test
-    fun echoIsSilentWhenDisabledAndStylesKeepTheAmount() {
-        assertEquals(0f, LiveSettings(echoEnabled = false, echoAmount = 0.9f).toEngineParams().toMap()[LiveParam.ECHO_MIX])
-        val styled = EchoStyle.LONG.applyTo(LiveSettings(echoEnabled = false, echoAmount = 0.9f))
-        val params = styled.toEngineParams().toMap()
-        assertEquals(0.9f, params[LiveParam.ECHO_MIX])
-        assertEquals(480f, params[LiveParam.ECHO_TIME_MS])
-        assertEquals(listOf(EchoStyle.LONG), EchoStyle.entries.filter { it.matches(styled) })
+    fun reverbIsSilentWhenDisabledAndRoomsKeepTheAmount() {
+        assertEquals(0f, LiveSettings(reverbEnabled = false, reverbAmount = 0.9f).toEngineParams().toMap()[LiveParam.REVERB_MIX])
+        val hall = ReverbRoom.CATHEDRAL.applyTo(LiveSettings(reverbEnabled = false, reverbAmount = 0.9f))
+        val params = hall.toEngineParams().toMap()
+        assertEquals(0.9f, params[LiveParam.REVERB_MIX])
+        assertEquals(3.5f, params[LiveParam.REVERB_DECAY_S])
+        assertEquals(listOf(ReverbRoom.CATHEDRAL), ReverbRoom.entries.filter { it.matches(hall) })
+        // The old reverb was saved as off for most users; the new one starts on.
+        assertEquals(LiveSettings(), SettingsCodec.decode("""{"reverbEnabled":false,"reverbAmount":0.1,"echoEnabled":true}"""))
     }
 
     @Test
     fun codecRoundTripsNewFieldsAndFallsBackOnUnknownEnums() {
         val original =
             LiveSettings(
-                echoAmount = 0.7f,
-                echoTimeMs = 600f,
+                reverbAmount = 0.7f,
+                reverbDecay = 4f,
                 micChoice = MicChoice.BUILT_IN,
-                echoRepeats = 0.1f
+                voiceBody = 0.1f
             )
         assertEquals(original, SettingsCodec.decode(SettingsCodec.encode(original)))
         assertEquals(LiveSettings(), SettingsCodec.decode("""{"tuneEnabled":true,"doubler":1,"micChoice":"BLUETOOTH"}"""))

@@ -9,9 +9,9 @@ evita microfonia.
 - Anti-microfonia: detecção por FFT + até 8 notches dinâmicos; AEC3 (WebRTC) opcional, desligado por padrão.
 - Captação sem estalos: microfone sincronizado ao relógio da caixa, passa-altas, redução de ruído para fala.
 - Calibração da sala antes do show: acha e trava as frequências que microfonariam.
-- Eco na voz (curto, karaokê, longo; intensidade, tempo e repetições) que recua enquanto se canta.
+- Reverb na voz (Sala, Palco, Catedral; intensidade e duração) com cauda densa e sem som metálico.
 - Voz encorpada (calor, presença, harmônicos, de-esser).
-- Gate, compressor, limiter, EQ (graves/médios/agudos), reverb leve; o Spotify abaixa quando você canta/fala.
+- Gate, compressor, limiter, EQ (graves/médios/agudos); o Spotify abaixa quando você canta/fala.
 - Presets (Natural, Fala, Karaokê, Canto ao vivo) e perfis salvos pelo usuário.
 - Gravação da voz processada em Música/Auravox Live (o áudio do Spotify é protegido e não entra).
 - Escolha do microfone (celular, USB ou com fio; nunca Bluetooth).

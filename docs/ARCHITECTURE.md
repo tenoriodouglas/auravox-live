@@ -35,7 +35,7 @@ o usa.
 
 ```
 mic ─► passa-altas 75 Hz ─► AEC3 (opcional) ─► redução de ruído (opcional) ─► gate ─► anti-microfonia ─► voz encorpada ─► EQ ─► compressor ─► ganho voz
-         ▲                                                    └─► eco, reverb ─► limiter ─► saída BT ─┬─► gravação
+         ▲                                                    └─► reverb ─► limiter ─► saída BT ─┬─► gravação
          └──── referência do AEC = saída do engine, alinhada ◄──────────────────────────────────────────┘
 Spotify ─► fluxo próprio do Android (abaixado por foco de áudio quando há voz) ─► saída BT
 ```
@@ -65,7 +65,7 @@ o que importa.
 | `ErrorDisconnected` → reinício em thread separada; `AudioRouteMonitor` reinicia ao trocar rota | conexão/desconexão de BT sem travar o app |
 | Serviço foreground `microphone|mediaPlayback` | áudio continua com a tela bloqueada |
 | Microfone fixado por id (interno, USB ou com fio; nunca Bluetooth) | mic BT força o perfil de chamada (HFP, 8–16 kHz) e derruba a música |
-| `VocalEcho`: repetições alternadas E/D, filtradas, com recuo sob a voz; troca de tempo por crossfade | eco forte sem embolar a letra nem estalar |
+| Reverb FDN de 8 linhas (Householder), pré-atraso, difusores e modulação lenta | cauda lisa, sem repetições audíveis nem anel metálico; nível independe da duração |
 | Sem autotune nem dobra | custavam os maiores picos de CPU e ~12 ms, e degradavam a voz |
 | Anti-microfonia exige ausência de parceiro harmônico também em nível alto | notas fortes eram cortadas como se fossem microfonia |
 | Saída compartilhada (Bluetooth): 3 blocos de folga, 12 ms no microfone, sem captura exclusiva | o BT já atrasa 150 ms ou mais; robustez vale mais que alguns ms |
@@ -82,7 +82,7 @@ o que importa.
 
 - Testes nativos (`engine/src/test/cpp`, host, com e sem ASan/UBSan): notch, banco de notches, gate, compressor,
   limiter, EQ, VAD/ducking, FFT, resampler, detector de microfonia (tom crescente, vogais, ruído, malha fechada),
-  estimador de atraso, AEC3 com 250 ms de atraso (ERLE), eco (tempo, decaimento, sem estalos), voz encorpada,
+  estimador de atraso, AEC3 com 250 ms de atraso (ERLE), reverb (duração, nível, densidade, sem estalos), voz encorpada,
   de-esser, calibração em malha fechada (com e sem), gravação e **zero alocações** com tudo ligado.
 - Testes JVM: configurações, presets/perfis, links do Spotify, posição extrapolada, retenção do ducking, escolha de
   microfone, rota de áudio,

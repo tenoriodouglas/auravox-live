@@ -120,7 +120,7 @@ fun LiveScreen(viewModel: LiveViewModel, requestPermissions: (() -> Unit) -> Uni
             item { FeedbackAlert(alertHz) }
             if (route.feedbackRisk && status == SessionStatus.Live) item { SpeakerWarning() }
             item { MetersCard(telemetry, settings, musicDucked) }
-            item { EchoCard(settings, viewModel::update) }
+            item { ReverbCard(settings, viewModel::update) }
             item { SpotifyCard(spotifyConnection, spotifyPlayback, spotifyCover, viewModel) }
             item {
                 PresetsCard(
@@ -452,20 +452,6 @@ private fun ToneCard(s: LiveSettings, update: ((LiveSettings) -> LiveSettings) -
         LabeledSlider(stringResource(R.string.eq_high), s.eqHighDb, Ranges.EQ, formatDb(s.eqHighDb), { v ->
             update { it.copy(eqHighDb = v) }
         })
-        LabeledSwitch(stringResource(R.string.reverb), s.reverbEnabled, { v -> update { it.copy(reverbEnabled = v) } })
-        if (s.reverbEnabled) {
-            LabeledSlider(
-                stringResource(
-                    R.string.reverb_amount
-                ),
-                s.reverbAmount,
-                Ranges.REVERB,
-                "${(s.reverbAmount * 100).toInt()}%",
-                { v ->
-                    update { it.copy(reverbAmount = v) }
-                }
-            )
-        }
     }
 }
 

@@ -76,8 +76,6 @@
     <string name="eq_low">Bass</string>
     <string name="eq_mid">Mids</string>
     <string name="eq_high">Treble</string>
-    <string name="reverb">Light reverb</string>
-    <string name="reverb_amount">Reverb amount</string>
 
     <string name="notification_channel">Live session</string>
     <string name="notification_title">Auravox Live is on</string>
@@ -133,15 +131,14 @@
     <string name="reset">Restore</string>
     <string name="cancel">Cancel</string>
 
-    <string name="section_echo">Echo</string>
-    <string name="echo_effect">Echo on the voice</string>
-    <string name="echo_effect_hint">Repeats step back while you sing and bloom in the pauses</string>
-    <string name="echo_amount">Amount</string>
-    <string name="echo_time">Time between repeats</string>
-    <string name="echo_repeats">Repeats</string>
-    <string name="echo_short">Short</string>
-    <string name="echo_karaoke">Karaoke</string>
-    <string name="echo_long">Long</string>
+    <string name="section_reverb">Reverb</string>
+    <string name="reverb">Reverb on the voice</string>
+    <string name="reverb_hint">The voice rings as if in a real room</string>
+    <string name="reverb_amount">Amount</string>
+    <string name="reverb_decay">Tail length</string>
+    <string name="reverb_room">Room</string>
+    <string name="reverb_stage">Stage</string>
+    <string name="reverb_cathedral">Cathedral</string>
 
     <string name="section_voice">Voice</string>
     <string name="voice_body">Full voice</string>

@@ -22,7 +22,5 @@ object LiveParam {
     const val LIMITER_CEILING_DB = 17
     const val VOICE_BODY = 22
     const val NOISE_REDUCTION = 24
-    const val ECHO_MIX = 25
-    const val ECHO_TIME_MS = 26
-    const val ECHO_REPEATS = 27
+    const val REVERB_DECAY_S = 28
 }

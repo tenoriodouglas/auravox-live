@@ -27,12 +27,10 @@ enum LiveParamId {
     kMicMuted = 15,
     kMasterGainDb = 16,
     kLimiterCeilingDb = 17,
-    // 18-21 and 23 belonged to removed effects.
+    // 18-21, 23 and 25-27 belonged to removed effects.
     kVoiceBody = 22,
     kNoiseReduction = 24,
-    kEchoMix = 25,
-    kEchoTimeMs = 26,
-    kEchoRepeats = 27,
+    kReverbDecayS = 28,
     kParamCount = 32
 };
 
@@ -50,8 +48,7 @@ inline float defaultParam(int id) {
         case kCompThresholdDb: return -20.0f;
         case kCompRatio: return 3.0f;
         case kLimiterCeilingDb: return -1.0f;
-        case kEchoTimeMs: return 320.0f;
-        case kEchoRepeats: return 0.35f;
+        case kReverbDecayS: return 1.6f;
         default: return 0.0f;
     }
 }

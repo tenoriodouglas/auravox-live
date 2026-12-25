@@ -2,16 +2,16 @@ package com.auravox.live.data
 
 import com.auravox.live.engine.LiveParam
 
-/** One-tap echo characters; the amount stays where the user left it. */
-enum class EchoStyle(val timeMs: Float, val repeats: Float) {
-    SHORT(130f, 0.15f),
-    KARAOKE(280f, 0.35f),
-    LONG(480f, 0.5f)
+/** One-tap rooms; the amount stays where the user left it. */
+enum class ReverbRoom(val decaySeconds: Float) {
+    ROOM(0.8f),
+    STAGE(1.6f),
+    CATHEDRAL(3.5f)
     ;
 
-    fun applyTo(s: LiveSettings) = s.copy(echoEnabled = true, echoTimeMs = timeMs, echoRepeats = repeats)
+    fun applyTo(s: LiveSettings) = s.copy(reverbEnabled = true, reverbDecay = decaySeconds)
 
-    fun matches(s: LiveSettings) = s.echoEnabled && s.echoTimeMs == timeMs && s.echoRepeats == repeats
+    fun matches(s: LiveSettings) = s.reverbEnabled && s.reverbDecay == decaySeconds
 }
 
 /** Which microphone the engine pins. A Bluetooth mic is never used (it forces the call profile). */
@@ -36,16 +36,13 @@ data class LiveSettings(
     val eqLowDb: Float = 0f,
     val eqMidDb: Float = 0f,
     val eqHighDb: Float = 0f,
-    val reverbEnabled: Boolean = false,
-    val reverbAmount: Float = 0.25f,
+    val reverbEnabled: Boolean = true,
+    val reverbAmount: Float = 0.35f,
+    val reverbDecay: Float = 1.6f,
     val gateThresholdDb: Float = -50f,
     val compThresholdDb: Float = -20f,
     val compRatio: Float = 3f,
     val voiceBody: Float = 0.3f,
-    val echoEnabled: Boolean = true,
-    val echoAmount: Float = 0.35f,
-    val echoTimeMs: Float = 280f,
-    val echoRepeats: Float = 0.35f,
     val micChoice: MicChoice = MicChoice.AUTO,
     val micMuted: Boolean = false
 ) {
@@ -57,14 +54,12 @@ data class LiveSettings(
         eqLowDb = eqLowDb.coerceIn(Ranges.EQ),
         eqMidDb = eqMidDb.coerceIn(Ranges.EQ),
         eqHighDb = eqHighDb.coerceIn(Ranges.EQ),
-        reverbAmount = reverbAmount.coerceIn(Ranges.REVERB),
+        reverbAmount = reverbAmount.coerceIn(Ranges.UNIT),
+        reverbDecay = reverbDecay.coerceIn(Ranges.REVERB_DECAY),
         gateThresholdDb = gateThresholdDb.coerceIn(Ranges.GATE),
         compThresholdDb = compThresholdDb.coerceIn(Ranges.COMP_THRESHOLD),
         compRatio = compRatio.coerceIn(Ranges.COMP_RATIO),
-        voiceBody = voiceBody.coerceIn(Ranges.UNIT),
-        echoAmount = echoAmount.coerceIn(Ranges.UNIT),
-        echoTimeMs = echoTimeMs.coerceIn(Ranges.ECHO_TIME),
-        echoRepeats = echoRepeats.coerceIn(Ranges.ECHO_REPEATS)
+        voiceBody = voiceBody.coerceIn(Ranges.UNIT)
     )
 
     /** Engine parameters this configuration implies. */
@@ -78,16 +73,14 @@ data class LiveSettings(
             LiveParam.EQ_MID_DB to s.eqMidDb,
             LiveParam.EQ_HIGH_DB to s.eqHighDb,
             LiveParam.REVERB_MIX to if (s.reverbEnabled) s.reverbAmount else 0f,
+            LiveParam.REVERB_DECAY_S to s.reverbDecay,
             LiveParam.GATE_THRESHOLD_DB to s.gateThresholdDb,
             LiveParam.COMP_THRESHOLD_DB to s.compThresholdDb,
             LiveParam.COMP_RATIO to s.compRatio,
             LiveParam.ECHO_CANCEL to s.echoCancel.asFloat(),
             LiveParam.NOISE_REDUCTION to s.noiseReduction.asFloat(),
             LiveParam.MIC_MUTED to s.micMuted.asFloat(),
-            LiveParam.VOICE_BODY to s.voiceBody,
-            LiveParam.ECHO_MIX to if (s.echoEnabled) s.echoAmount else 0f,
-            LiveParam.ECHO_TIME_MS to s.echoTimeMs,
-            LiveParam.ECHO_REPEATS to s.echoRepeats
+            LiveParam.VOICE_BODY to s.voiceBody
         )
     }
 
@@ -108,15 +101,13 @@ data class LiveSettings(
         val DUCK_RELEASE = 300f..4000f
         val SENSITIVITY = 0f..1f
         val EQ = -12f..12f
-        val REVERB = 0f..0.6f
         val GATE = -80f..-20f
         val COMP_THRESHOLD = -40f..0f
         val COMP_RATIO = 1f..10f
         val UNIT = 0f..1f
 
-        // Same limits as dsp/VocalEcho.h.
-        val ECHO_TIME = 80f..800f
-        val ECHO_REPEATS = 0f..0.75f
+        /** Same limits as dsp/Reverb.h. */
+        val REVERB_DECAY = 0.4f..5f
     }
 }
 

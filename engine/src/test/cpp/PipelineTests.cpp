@@ -140,7 +140,6 @@ TEST_CASE(processor_audio_path_never_allocates) {
     p.prepare((int) kSr, 1024, std::make_unique<PassthroughEchoCanceller>());
     feedMusic(p, 8);
     // Every optional stage on, so the whole chain is covered.
-    p.params().set(kEchoMix, 0.4f);
     p.params().set(kNoiseReduction, 1.0f);
     p.params().set(kEchoCancel, 1.0f);
     p.params().set(kVoiceBody, 0.7f);
@@ -157,7 +156,7 @@ TEST_CASE(processor_audio_path_never_allocates) {
             const int n = sizes[k % 5];
             p.params().set(kVoiceGainDb, (float) (k % 7) - 3.0f);  // parameter churn
             p.params().set(kVoiceBody, (float) (k % 5) * 0.2f);
-            p.params().set(kEchoTimeMs, 200.0f + (float) (k % 12) * 30.0f);
+            p.params().set(kReverbDecayS, 0.6f + (float) (k % 12) * 0.3f);
             if (k == 40) p.requestCalibration(true);
             p.process(mic.data() + pos, out.data(), n);
             pos += n;

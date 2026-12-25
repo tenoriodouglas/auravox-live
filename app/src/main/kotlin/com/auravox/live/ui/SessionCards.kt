@@ -32,11 +32,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.auravox.live.R
 import com.auravox.live.audio.Microphone
-import com.auravox.live.data.EchoStyle
 import com.auravox.live.data.LiveSettings
 import com.auravox.live.data.LiveSettings.Ranges
 import com.auravox.live.data.MicChoice
 import com.auravox.live.data.Preset
+import com.auravox.live.data.ReverbRoom
 import com.auravox.live.data.SoundProfile
 import com.auravox.live.engine.Telemetry
 import com.auravox.live.ui.components.ChoiceMenu
@@ -165,41 +165,38 @@ fun VoiceCard(s: LiveSettings, update: Update) {
     }
 }
 
-/** Echo effect on the voice: one-tap styles plus amount, time and repeats. */
+/** Reverb on the voice: one-tap rooms plus amount and tail length. */
 @Composable
-fun EchoCard(s: LiveSettings, update: Update) {
-    SectionCard(stringResource(R.string.section_echo)) {
+fun ReverbCard(s: LiveSettings, update: Update) {
+    SectionCard(stringResource(R.string.section_reverb)) {
         LabeledSwitch(
-            stringResource(R.string.echo_effect),
-            s.echoEnabled,
-            { v -> update { it.copy(echoEnabled = v) } },
-            supporting = stringResource(R.string.echo_effect_hint)
+            stringResource(R.string.reverb),
+            s.reverbEnabled,
+            { v -> update { it.copy(reverbEnabled = v) } },
+            supporting = stringResource(R.string.reverb_hint)
         )
-        if (s.echoEnabled) {
+        if (s.reverbEnabled) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                EchoStyle.entries.forEach { style ->
-                    FilterChip(selected = style.matches(s), onClick = { update(style::applyTo) }, label = { Text(echoStyleLabel(style)) })
+                ReverbRoom.entries.forEach { room ->
+                    FilterChip(selected = room.matches(s), onClick = { update(room::applyTo) }, label = { Text(roomLabel(room)) })
                 }
             }
-            LabeledSlider(stringResource(R.string.echo_amount), s.echoAmount, Ranges.UNIT, percent(s.echoAmount), { v ->
-                update { it.copy(echoAmount = v) }
+            LabeledSlider(stringResource(R.string.reverb_amount), s.reverbAmount, Ranges.UNIT, percent(s.reverbAmount), { v ->
+                update { it.copy(reverbAmount = v) }
             })
-            LabeledSlider(stringResource(R.string.echo_time), s.echoTimeMs, Ranges.ECHO_TIME, "${s.echoTimeMs.toInt()} ms", { v ->
-                update { it.copy(echoTimeMs = v) }
-            })
-            LabeledSlider(stringResource(R.string.echo_repeats), s.echoRepeats, Ranges.ECHO_REPEATS, percent(s.echoRepeats), { v ->
-                update { it.copy(echoRepeats = v) }
+            LabeledSlider(stringResource(R.string.reverb_decay), s.reverbDecay, Ranges.REVERB_DECAY, "%.1f s".format(s.reverbDecay), { v ->
+                update { it.copy(reverbDecay = v) }
             })
         }
     }
 }
 
 @Composable
-private fun echoStyleLabel(style: EchoStyle) = stringResource(
-    when (style) {
-        EchoStyle.SHORT -> R.string.echo_short
-        EchoStyle.KARAOKE -> R.string.echo_karaoke
-        EchoStyle.LONG -> R.string.echo_long
+private fun roomLabel(room: ReverbRoom) = stringResource(
+    when (room) {
+        ReverbRoom.ROOM -> R.string.reverb_room
+        ReverbRoom.STAGE -> R.string.reverb_stage
+        ReverbRoom.CATHEDRAL -> R.string.reverb_cathedral
     }
 )
 
